@@ -7,9 +7,10 @@
   const encoder = new TextEncoder();
   const diskSupported = typeof window.showSaveFilePicker === 'function';
   let session = null, tx = null, rx = null, queue = [], retainedBytes = 0;
+  let lastGuestAttempt = null;
   const records = new Set();
   const CHAT_LIMIT = 1000, CHAT_HISTORY = 200;
-  const BUILD = '20261109-pairing-1';
+  const BUILD = '20261202';
   const chatPending = new Map();
   const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
   const hex = bytes => Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, '0')).join('');
@@ -29,12 +30,24 @@
     s.diagnostics.push({event, stage: s.stage, ice: pc?.iceConnectionState || 'none', remoteDescription: !!pc?.remoteDescription});
     if (s.diagnostics.length > 15) s.diagnostics.shift();
     $('connection-debug').hidden = false;
-    $('connection-diagnostic').textContent = JSON.stringify({version: BUILD, role: s.host ? 'create' : 'join', turnConfigured: s.turnConfigured, events: s.diagnostics}, null, 2);
+    $('connection-diagnostic').textContent = JSON.stringify({version: BUILD, pairing: s.manual ? 'manual' : 'public', role: s.host ? 'create' : 'join', turnConfigured: s.turnConfigured, events: s.diagnostics}, null, 2);
   }
   function pairingStage(s, stage) {
     s.stage = stage;
+    clearTimeout(s.retryHintTimer);
+    $('join-retry').hidden = true;
+    if (!s.host && !s.manual && (stage === 'signal' || stage === 'connecting')) {
+      s.retryHintTimer = setTimeout(() => {
+        if (session !== s || s.stage !== stage || s.authenticated) return;
+        $('join-retry-tip').textContent = stage === 'signal'
+          ? '还在联系公共配对服务。请确认本机能联网后重试。若服务仍无响应，可以展开「手动配对」。'
+          : '还在等待两台设备建立直连。请确认创建端仍开着邀请页面，并检查两端是否接入同一 Wi-Fi 或热点、浏览器是否允许本地网络访问。';
+        $('join-retry').hidden = false;
+      }, 8000);
+    }
     const descriptions = {
       signal: ['正在连接', '1/3 · 正在联系配对服务…'],
+      recovering: ['正在恢复配对', '正在重新联系配对服务，请保留原配对码。'],
       waiting: ['等待另一台设备', '配对码已就绪，请在另一台电脑输入。'],
       connecting: ['正在连接', '2/3 · 正在协商设备直连，请保持两端页面打开…'],
       authenticating: ['正在验证', '3/3 · 网络已连通，正在验证配对码…']
@@ -46,29 +59,56 @@
     clearTimeout(s.timer);
     s.timer = setTimeout(() => {
       if (session !== s || s.authenticated) return;
-      const message = s.stage === 'signal' ? '联系配对服务超时，请检查网络后重试。'
+      const message = s.stage === 'signal' || s.stage === 'recovering' ? '联系配对服务超时，请检查网络后重试。'
         : s.stage === 'authenticating' ? '网络已连通，但配对验证超时。请双方刷新后重试。'
         : '设备直连超时。请检查两端浏览器的本地网络权限、VPN、防火墙或 Wi-Fi 设备隔离；也可换同一手机热点重试。';
       failPairing(s, message, 'timeout');
     }, milliseconds);
+  }
+  function restoreWaitingRoom(s) {
+    const delays = [800, 2000, 4000];
+    if (!s.signalRetries) {
+      pairingStage(s, 'recovering');
+      pairingDeadline(s, 20000);
+    }
+    if (s.signalRetries >= delays.length) {
+      failPairing(s, '配对服务暂时不可用，请稍后重新创建连接。', 'reconnect-exhausted');
+      return;
+    }
+    const delay = delays[s.signalRetries++];
+    clearTimeout(s.reconnectTimer);
+    s.reconnectTimer = setTimeout(() => {
+      if (session !== s || !s.peer.disconnected || s.peer.destroyed) return;
+      try { s.peer.reconnect(); }
+      catch { failPairing(s, '无法恢复配对服务，请重新创建连接。', 'reconnect-failed'); }
+    }, delay);
+  }
+  function discardPendingChannel(s) {
+    clearTimeout(s.timer);
+    const prior = s.conn;
+    s.conn = null;
+    s.releaseCandidates?.(); s.releaseCandidates = null;
+    prior.close(); s.chain = Promise.resolve();
   }
   function failPairing(s, message, reason) {
     if (session !== s) return;
     diagnose(s, reason);
     // A failed guest attempt must not invalidate the host's otherwise live room.
     if (s.host && !s.authenticated && s.peer?.open && s.conn) {
-      clearTimeout(s.timer);
-      const conn = s.conn; s.conn = null;
-      s.releaseCandidates?.(); s.releaseCandidates = null;
-      conn.close(); s.chain = Promise.resolve();
+      discardPendingChannel(s);
       pairingStage(s, 'waiting');
       notice(`${message} 当前配对码仍有效，对方可以用同一码重试。`);
       refresh(); return;
     }
+    const signalFailed = !s.manual && ['signal', 'recovering'].includes(s.stage);
     stop(); notice(message);
+    if (signalFailed) $('manual-pair').open = true;
   }
   function refresh() {
     const connected = !!session?.authenticated;
+    $('pair-panel').hidden = connected;
+    $('room-share').hidden = !session?.host || !!session.manual;
+    $('clear-history').disabled = ![...records].some(record => record.done);
     $('create').disabled = !!session;
     $('join').disabled = !!session;
     $('join-code').disabled = !!session;
@@ -184,6 +224,7 @@
     record.done = true; record.cancel.remove(); record.note.textContent = `${sizeText(record.size)} · ${text}`;
     record.note.classList.toggle('error', error);
     if (!error) record.progress.value = record.progress.max;
+    $('clear-history').disabled = false;
   }
   function cancelTx(message, inform = true) {
     const t = tx; if (!t) return;
@@ -203,16 +244,22 @@
   }
   function stop(message = '已断开连接。重新创建或加入即可继续。') {
     const old = session; session = null;
+    $('copy-fallback').value = ''; $('copy-fallback').hidden = true;
+    clearTimeout(old?.retryHintTimer);
+    $('join-retry').hidden = true;
+    resetManual();
+    old?.manual?.close();
     clearChat();
     for (const item of queue) { finish(item.record, '连接结束，已移出队列', true); item.file = null; }
     queue = [];
-    if (old) { clearTimeout(old.timer); clearTimeout(old.expiry); old.releaseCandidates?.(); old.conn?.close(); old.peer?.destroy(); }
+    if (old) { clearTimeout(old.timer); clearTimeout(old.expiry); clearTimeout(old.reconnectTimer); old.releaseCandidates?.(); old.conn?.close(); old.peer?.destroy(); }
     cancelTx('连接结束，未完成；请重新发送', false); cancelRx('连接结束，未完成；请重新发送', false);
     $('pair-actions').hidden = false; $('room').hidden = true;
     $('room-code').textContent = ''; status('尚未连接', message); refresh();
   }
   async function start(host) {
     if (session) return;
+    let s;
     try {
       if (!['https:', 'http:'].includes(location.protocol) || !window.isSecureContext || !window.Peer || !window.RTCPeerConnection || !crypto.subtle) throw new Error('请使用支持 WebRTC 的浏览器，通过 HTTPS 网站或 localhost 打开本页；不能直接双击 HTML 文件。');
       const config = iceConfig();
@@ -221,7 +268,7 @@
       if (host) {
         for (const b of crypto.getRandomValues(new Uint8Array(16))) code += ALPHABET[b % 32];
       } else code = readCode($('join-code').value);
-      const s = {code, host, authenticated: false, conn: null, peer: null, chain: Promise.resolve(), challenge: randomHex(), turnConfigured: config.iceServers.length > 1};
+      s = {code, host, authenticated: false, conn: null, peer: null, chain: Promise.resolve(), challenge: randomHex(), turnConfigured: config.iceServers.length > 1, signalRetries: 0};
       session = s; refresh(); notice(''); pairingStage(s, 'signal'); pairingDeadline(s, 30000);
       const digest = hex(await crypto.subtle.digest('SHA-256', encoder.encode(`file-bridge-v1:${code}`)));
       s.key = await crypto.subtle.importKey('raw', encoder.encode(code), {name: 'HMAC', hash: 'SHA-256'}, false, ['sign', 'verify']);
@@ -232,15 +279,35 @@
         if (session !== s) return;
         if (host) {
           clearTimeout(s.timer);
-          s.expiry = setTimeout(() => { if (session === s && !s.authenticated) stop('配对码已过期，请重新创建连接。'); }, 15 * 60 * 1000);
+          s.signalRetries = 0;
+          // Re-registering a still-valid room must not extend its lifetime.
+          s.expiry ??= setTimeout(() => { if (session === s && !s.authenticated) stop('配对码已过期，请重新创建连接。'); }, 15 * 60 * 1000);
           pairingStage(s, 'waiting');
-        } else attach(s, s.peer.connect(target, {serialization: 'raw', reliable: true}));
+        } else {
+          // Scope a retry identifier to this tab and room. The actual pairing
+          // still requires the independent HMAC exchange after the channel opens.
+          if (lastGuestAttempt?.target !== target) lastGuestAttempt = {target, token: randomHex()};
+          attach(s, s.peer.connect(target, {
+            serialization: 'raw', reliable: true, metadata: {retryToken: lastGuestAttempt.token}
+          }));
+        }
         $('pair-actions').hidden = true; $('room').hidden = false; $('room-code').textContent = formatCode(code);
-        $('room-caption').textContent = host ? '在另一台电脑输入配对码' : '正在加入临时连接';
-        $('room-help').textContent = '等待配对时，15 分钟后失效。仅分享给你自己的设备。';
+        $('room-caption').textContent = host ? '把邀请链接发给另一台设备，对方打开即可加入。' : '正在加入对方的连接。';
+        $('room-help').textContent = host ? '邀请有效期为 15 分钟，请私下分享。' : '请让创建方保持页面打开。';
       });
       s.peer.on('connection', conn => {
-        if (session !== s || !host || s.conn || conn.serialization !== 'raw') { conn.close(); return; }
+        if (session !== s || !host || conn.serialization !== 'raw') { conn.close(); return; }
+        if (s.conn) {
+          // Closing a channel before open does not always notify the other end.
+          // Only the same joining tab may replace its own unopened attempt.
+          const token = conn.metadata?.retryToken;
+          if (s.authenticated || s.conn.open || s.stage !== 'connecting' || typeof token !== 'string' ||
+              !/^[a-f0-9]{32}$/.test(token) || token !== s.conn.metadata?.retryToken) {
+            conn.close(); return;
+          }
+          diagnose(s, 'guest-retry');
+          discardPendingChannel(s);
+        }
         attach(s, conn);
       });
       s.peer.on('error', error => {
@@ -250,14 +317,25 @@
           // a canceled attempt. Let the active channel or its deadline decide.
           diagnose(s, 'peer:webrtc'); return;
         }
-        if (s.authenticated && s.conn?.open && ['network', 'socket-error', 'socket-closed'].includes(error.type)) {
-          notice('配对服务暂时断开，现有文件连接仍可使用。断开后需重新配对。'); return;
+        if (['network', 'socket-error', 'socket-closed'].includes(error.type)) {
+          // Once the channel opens, verification and transfers no longer need signaling.
+          if (s.conn?.open) { diagnose(s, 'signal-lost-channel-open'); return; }
+          // PeerJS emits this error *before* disconnecting the socket. Reconnect in
+          // the disconnected handler once the old registration has been released.
+          if (host && s.expiry && !s.conn) return;
         }
         const messages = {'peer-unavailable': '未找到对方，请确认配对码正确、对方页面已创建连接且未关闭。', 'unavailable-id': '配对码暂时不可用，请重新创建。', 'network': '无法联系公共配对服务，请检查网络或稍后重试。'};
         failPairing(s, messages[error.type] || `连接协商失败（${error.type || 'unknown'}），请重试；可展开下方“连接诊断”查看阶段。`, `peer:${error.type || 'unknown'}`);
       });
-      s.peer.on('disconnected', () => { if (session === s && !s.authenticated) { stop(); notice('配对服务已断开，请重新创建或加入。'); } });
-    } catch (error) { stop(); notice(error.message); }
+      s.peer.on('disconnected', () => {
+        if (session !== s || s.authenticated || s.conn?.open) return;
+        if (host && s.expiry && !s.conn) { restoreWaitingRoom(s); return; }
+        stop(); notice('配对服务已断开，请重新创建或加入。');
+      });
+    } catch (error) {
+      if (s && session !== s) return;
+      stop(); notice(error.message);
+    }
   }
   function deferRemoteCandidates(s, conn) {
     const pc = conn.peerConnection, add = pc.addIceCandidate;
@@ -289,8 +367,10 @@
   function attach(s, conn) {
     s.conn = conn; s.chain = Promise.resolve(); s.challenge = randomHex();
     s.signed = false; s.verified = false; s.remoteReady = false; s.chatEnabled = false;
-    s.releaseCandidates = deferRemoteCandidates(s, conn);
-    notice(''); pairingStage(s, 'connecting'); pairingDeadline(s, 60000);
+    // Manual invitations already contain the gathered candidates in the SDP.
+    if (!s.manual) s.releaseCandidates = deferRemoteCandidates(s, conn);
+    notice('');
+    if (!s.manual) { pairingStage(s, 'connecting'); pairingDeadline(s, 60000); }
     conn.on('iceStateChanged', state => { if (session === s && s.conn === conn) diagnose(s, `ice:${state}`); });
     const beginHandshake = () => {
       if (session !== s || s.conn !== conn || s.stage === 'authenticating' || s.authenticated) return;
@@ -321,6 +401,7 @@
   async function connected(s) {
     if (session !== s || s.authenticated || !s.verified || !s.remoteReady) return;
     s.authenticated = true; clearTimeout(s.timer); clearTimeout(s.expiry);
+    lastGuestAttempt = null;
     s.stage = 'connected'; diagnose(s, 'connected');
     $('room-caption').textContent = '两台设备已连接'; $('room-help').textContent = '现在双方都可以发送文件。关闭或刷新页面会结束连接。';
     status('已连接', '加密连接已建立 · 正在确认网络路径', true); refresh();
@@ -500,16 +581,103 @@
       if (tx === t && session === s) { t.ended = true; send({type: 'end', id: t.id}); }
     } catch { if (tx === t) cancelTx('读取或发送失败，请重新发送'); }
   }
+  function resetManual() {
+    $('manual-input').value = ''; $('manual-output').value = '';
+    $('manual-create').hidden = false; $('manual-cancel').hidden = true;
+    $('manual-output-wrap').hidden = true; $('manual-input').disabled = false;
+    $('manual-apply').disabled = false; $('manual-apply').textContent = '生成回复';
+    $('manual-status').textContent = '';
+  }
+  function showManualText(s, value) {
+    $('manual-output').value = value; $('manual-output-wrap').hidden = false;
+    $('manual-input').value = ''; $('manual-input').disabled = !s.host;
+    $('manual-apply').disabled = !s.host;
+    $('manual-status').textContent = s.host
+      ? '把邀请文本发给另一台设备，再把对方的回复粘贴到这里。'
+      : '把回复文本发回第一台设备，请对方粘贴并点击「完成连接」。';
+    status('等待交换文本', s.host ? '等待另一台设备生成回复。' : '等待创建方使用你的回复。');
+  }
+  async function startManual(host) {
+    if (session?.authenticated || session?.manual) return;
+    const input = $('manual-input').value;
+    let s;
+    try {
+      if (!window.isSecureContext || !window.RTCPeerConnection || !window.crypto?.subtle) throw new Error('请通过 HTTPS 使用支持 WebRTC 的浏览器。');
+      const config = iceConfig();
+      const manual = host ? FileBridgeManual.create(config) : FileBridgeManual.join(config, input);
+      if (session) stop();
+      s = {host, manual, code: manual.code, stage: 'exchange', turnConfigured: config.iceServers.length > 1};
+      session = s;
+      refresh(); $('pair-actions').hidden = true; $('room').hidden = true;
+      $('manual-pair').open = true; $('manual-create').hidden = true;
+      $('manual-cancel').hidden = false; $('manual-input').disabled = true; $('manual-apply').disabled = true;
+      $('manual-apply').textContent = host ? '完成连接' : '已生成回复';
+      $('manual-status').textContent = '正在收集可用的连接地址…';
+      status('手动配对', '正在准备可在另一台设备使用的文本。'); notice('');
+      s.expiry = setTimeout(() => { if (session === s && !s.authenticated) stop('手动邀请已过期，请重新生成。'); }, 15 * 60 * 1000);
+      s.key = await crypto.subtle.importKey('raw', encoder.encode(s.code), {name:'HMAC',hash:'SHA-256'}, false, ['sign','verify']);
+      if (session !== s) return;
+      attach(s, manual.conn);
+      const value = await manual.description();
+      if (session === s && !s.authenticated) showManualText(s, value);
+    } catch (error) {
+      if (s && session !== s) return;
+      if (s) stop('手动配对未完成，可以重新尝试。');
+      $('manual-status').textContent = error.message; $('manual-pair').open = true;
+    }
+  }
+  async function applyManual() {
+    const s = session;
+    if (!s?.manual) return startManual(false);
+    if (!s.host || s.authenticated) return;
+    $('manual-apply').disabled = true;
+    try {
+      await s.manual.applyAnswer($('manual-input').value);
+      if (session !== s) return;
+      $('manual-input').value = ''; $('manual-input').disabled = true;
+      $('manual-status').textContent = '已读取回复，正在连接对方。';
+      if (s.stage === 'exchange') { pairingStage(s, 'connecting'); pairingDeadline(s, 60000); }
+    } catch (error) {
+      if (session !== s) return;
+      $('manual-status').textContent = error.message;
+      $('manual-apply').disabled = false;
+    }
+  }
   async function copy(link) {
-    if (!session) return;
-    const value = link ? `${location.origin}${location.pathname}#join=${session.code}` : formatCode(session.code);
-    try { await navigator.clipboard.writeText(value); notice(link ? '邀请链接已复制。在另一台电脑打开后点击“连接对方”。' : '配对码已复制。'); }
-    catch { notice('剪贴板不可用，请选中页面上的配对码手动复制。'); }
+    const s = session;
+    if (!s) return;
+    const value = link ? `${location.origin}${location.pathname}#join=${s.code}` : formatCode(s.code);
+    const field = $('copy-fallback');
+    try {
+      await navigator.clipboard.writeText(value);
+      if (session !== s || s.authenticated) return;
+      field.hidden = true; field.value = '';
+      notice(link ? '邀请链接已复制。在另一台设备打开即可加入。' : '配对码已复制。');
+    } catch {
+      if (session !== s || s.authenticated) return;
+      field.value = value; field.hidden = false; field.focus(); field.select();
+      notice(link ? '邀请链接已选中，请手动复制后发给另一台设备。' : '配对码已选中，请手动复制。');
+    }
   }
   $('create').onclick = () => start(true);
   $('join-form').onsubmit = event => { event.preventDefault(); start(false); };
+  $('retry-code').onclick = () => {
+    if (!session || session.host || session.manual || session.authenticated || $('join-retry').hidden) return;
+    const code = session.code;
+    stop();
+    $('join-code').value = formatCode(code);
+    start(false);
+  };
   $('disconnect').onclick = () => { stop(); notice(''); };
   $('copy-code').onclick = () => copy(false); $('copy-link').onclick = () => copy(true);
+  $('manual-create').onclick = () => startManual(true);
+  $('manual-apply').onclick = applyManual;
+  $('manual-cancel').onclick = () => { stop('手动配对已取消。'); notice(''); };
+  $('manual-copy').onclick = async () => {
+    const field = $('manual-output');
+    try { await navigator.clipboard.writeText(field.value); $('manual-status').textContent = '已复制，请通过私聊发送给另一台设备。'; }
+    catch { field.focus(); field.select(); $('manual-status').textContent = '已选中文本，请手动复制。'; }
+  };
   $('chat-form').onsubmit = event => { event.preventDefault(); sendChat(); };
   $('chat-input').oninput = () => { $('chat-feedback').textContent = ''; refreshChat(); };
   $('chat-input').onkeydown = event => {
@@ -553,7 +721,7 @@
     if (!location.hash) return;
     try {
       if (session) notice('请先断开当前连接，再打开新的邀请链接。');
-      else { $('join-code').value = formatCode(readCode(location.hash.slice(1))); notice('邀请已填入，请点击“连接对方”。'); }
+      else { $('join-code').value = formatCode(readCode(location.hash.slice(1))); start(false); }
     } catch { notice('邀请链接无效，请向另一台电脑重新获取配对码。'); }
     history.replaceState(null, '', location.pathname + location.search);
   }

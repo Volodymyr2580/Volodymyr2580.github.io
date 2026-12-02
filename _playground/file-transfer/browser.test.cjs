@@ -175,8 +175,19 @@ const check = text => { report.checks.push(text); console.log('PASS', text); };
     await offer(a, disk, 'disk-full.bin', bytes); await disk.locator('#accept').click();
     await disk.waitForFunction(() => document.getElementById('connection-state').textContent === '尚未连接');
     assert.match(await disk.locator('#notice').textContent(), /写入出错/); check('Disk write failure closes connection without success acknowledgement');
-    const invited = await page(); await invited.goto(`${url}#join=ABCD-EFGH-JKLM-NPQR`); await invited.waitForFunction(() => document.getElementById('join-code').value === 'ABCD-EFGH-JKLM-NPQR'); assert.equal(new URL(invited.url()).hash, ''); check('Invite fragment fills join form without auto-connect and is removed from address bar');
-    await invited.locator('details').first().locator('summary').click(); await invited.locator('#relay-only').check(); await invited.locator('#create').click(); assert.match(await invited.locator('#notice').textContent(), /TURN/); check('Relay-only mode rejects missing TURN configuration');
+    const invited = await page(), inviter = await page();
+    await inviter.locator('#create').click(); await inviter.locator('#room-code').waitFor();
+    const inviteCode = await inviter.locator('#room-code').textContent();
+    await inviter.evaluate(() => Object.defineProperty(navigator, 'clipboard', {value: undefined, configurable: true}));
+    await inviter.locator('#copy-link').click();
+    const invitation = await inviter.locator('#copy-fallback').inputValue();
+    assert.equal(invitation, `${url}#join=${inviteCode.replace(/-/g, '')}`);
+    assert.equal(await inviter.locator('#copy-fallback').evaluate(el => el.selectionEnd - el.selectionStart), invitation.length);
+    await invited.goto(invitation);
+    await invited.waitForFunction(() => document.getElementById('connection-state').textContent === '已连接');
+    assert.equal(new URL(invited.url()).hash, ''); await invited.locator('#disconnect').click();
+    check('Clipboard fallback selects the full invitation; opening it joins the host and clears the fragment');
+    await invited.locator('#turn-settings summary').click(); await invited.locator('#relay-only').check(); await invited.locator('#create').click(); assert.match(await invited.locator('#notice').textContent(), /TURN/); check('Relay-only mode rejects missing TURN configuration');
     // Both directions may transfer concurrently without sharing a receive buffer.
     await b.waitForFunction(() => document.getElementById('connection-state').textContent === '尚未连接');
     await pair(a, b);
@@ -192,6 +203,31 @@ const check = text => { report.checks.push(text); console.log('PASS', text); };
     assert.equal(await a.locator('#chat-input').isDisabled(),true); assert.match(await a.locator('#chat-help').textContent(),/版本较旧/);
     await offer(a,legacy,'legacy.txt',Buffer.from('backward compatible')); await legacy.locator('#accept').click(); assert.equal((await download(legacy,'legacy.txt')).toString(),'backward compatible');
     await a.locator('#disconnect').click(); check('Old client compatibility: chat disabled, file transfer remains usable');
+    const manualHost = await page(), manualGuest = await page();
+    for (const p of [manualHost, manualGuest]) {
+      await p.evaluate(() => { window.Peer = undefined; });
+      await p.locator('#manual-pair summary').click();
+    }
+    await manualHost.locator('#manual-create').click();
+    await manualHost.locator('#manual-output-wrap').waitFor();
+    const manualInvite = await manualHost.locator('#manual-output').inputValue();
+    await manualGuest.locator('#manual-input').fill(manualInvite);
+    await manualGuest.locator('#manual-apply').click();
+    await manualGuest.locator('#manual-output-wrap').waitFor();
+    await manualHost.locator('#manual-input').fill('invalid');
+    await manualHost.locator('#manual-apply').click();
+    await manualHost.waitForFunction(() => !document.getElementById('manual-apply').disabled);
+    await manualHost.locator('#manual-input').fill(await manualGuest.locator('#manual-output').inputValue());
+    await manualHost.locator('#manual-apply').click();
+    await Promise.all([manualHost, manualGuest].map(p => p.waitForFunction(() => document.getElementById('connection-state').textContent === '已连接')));
+    await manualGuest.locator('#chat-input').fill('手动配对成功'); await manualGuest.locator('#send-chat').click();
+    await manualHost.waitForFunction(() => document.querySelector('.chat-text')?.textContent === '手动配对成功');
+    await offer(manualHost,manualGuest,'manual.bin',bytes); await manualGuest.locator('#accept').click();
+    assert.equal(hash(await download(manualGuest,'manual.bin')),hash(bytes));
+    await manualHost.locator('#disconnect').click();
+    await manualGuest.waitForFunction(() => document.getElementById('connection-state').textContent === '尚未连接');
+    for (const p of [manualHost,manualGuest]) assert.equal(await p.locator('#manual-output').inputValue(),'');
+    check('Manual pairing without PeerJS: retry invalid reply, chat, real file, and cleanup');
     // Public signaling is an environment smoke test, separate from deterministic checks.
     if (process.env.TEST_PUBLIC_SIGNAL === '1') {
       const c = await page({cloud: true}), d = await page({cloud: true});
