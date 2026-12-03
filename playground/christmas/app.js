@@ -62,7 +62,12 @@
   let userScrolledLetter = false;
   let vaultIndexCache = null;
 
-  // Background music controller (Anson Seabra - Once Upon a Christmas Eve)
+  // Background music playlist (Anson Seabra - 2-track loop)
+  const bgmTracks = [
+    { src: 'audio/once-upon-a-christmas-eve.m4a', title: 'Once Upon a Christmas Eve' },
+    { src: 'audio/christmas-list.m4a', title: 'Christmas List' },
+  ];
+  let currentTrackIndex = 0;
   const TARGET_BGM_VOLUME = 0.45;
   let bgmFadeRaf = 0;
   let userPausedBgm = false;
@@ -187,8 +192,10 @@
 
   function syncBgmUi(playing) {
     if (!bgmToggle) return;
+    const track = bgmTracks[currentTrackIndex];
     bgmToggle.classList.toggle('is-playing', playing);
     bgmToggle.setAttribute('aria-pressed', playing ? 'true' : 'false');
+    bgmToggle.title = `${playing ? 'Now playing' : 'Play'}: ${track.title} — Anson Seabra`;
     if (bgmLabel) bgmLabel.textContent = playing ? 'Playing' : 'Music';
   }
 
@@ -241,6 +248,14 @@
   }
 
   if (bgmToggle && bgm) {
+    bgm.addEventListener('ended', () => {
+      if (userPausedBgm || bgmPausedForVideo) return;
+      currentTrackIndex = (currentTrackIndex + 1) % bgmTracks.length;
+      bgm.src = bgmTracks[currentTrackIndex].src;
+      bgm.load();
+      startBgm();
+    });
+
     bgmToggle.addEventListener('click', (event) => {
       event.stopPropagation();
       if (bgm.paused) {
