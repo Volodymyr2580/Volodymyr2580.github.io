@@ -39,6 +39,8 @@
   const quill = pick('quill-pen');
   const skipBtn = pick('skip-writing');
   const replayBtn = pick('replay-writing');
+  const postboxHotspot = pick('postbox-hotspot');
+  const pickupDialog = pick('pickup-dialog');
   const pickupForm = pick('pickup');
   const pickupFields = pick('pickup-fields');
   const recipient = pick('recipient');
@@ -293,9 +295,19 @@
     element.style.setProperty('--lamp-y', (lamp.y - rect.top) + 'px');
     const slot = artPoint('slot');
     const waiting = pick('waiting-letter');
-    waiting.style.setProperty('--slot-x', (slot.x - rect.left) + 'px');
-    waiting.style.setProperty('--slot-y', (slot.y - rect.top) + 'px');
-    waiting.style.setProperty('--slot-letter-width', slot.width * (artwork.currentSrc.includes('portrait') ? .075 : .047) + 'px');
+    const portrait = artwork.currentSrc.includes('portrait');
+    const slotX = (slot.x - rect.left) + 'px';
+    const slotY = (slot.y - rect.top) + 'px';
+    waiting.style.setProperty('--slot-x', slotX);
+    waiting.style.setProperty('--slot-y', slotY);
+    waiting.style.setProperty('--slot-letter-width', slot.width * (portrait ? .075 : .047) + 'px');
+    if (postboxHotspot) {
+      postboxHotspot.style.setProperty('--slot-x', slotX);
+      postboxHotspot.style.setProperty('--slot-y', slotY);
+      const boxWidth = Math.max(76, Math.min(180, slot.width * (portrait ? .24 : .135)));
+      postboxHotspot.style.setProperty('--postbox-w', boxWidth.toFixed(1) + 'px');
+      postboxHotspot.style.setProperty('--postbox-h', (boxWidth * 1.65).toFixed(1) + 'px');
+    }
   }
 
   function deliver() {
@@ -605,6 +617,9 @@
   function openLetterDialog(letterData) {
     status.textContent = '';
     code.value = '';
+    if (pickupDialog && pickupDialog.open) {
+      pickupDialog.close();
+    }
     clearOpenTimers();
     stopWriting();
     pick('envelope-recipient').textContent = letterData.envelopeRecipient || ('To: ' + demo.recipient);
@@ -614,7 +629,24 @@
     letterWrap.hidden = true;
     mail.showModal();
     pick('waiting-letter').hidden = true;
+    if (postboxHotspot) postboxHotspot.hidden = true;
     deliver();
+  }
+
+  if (postboxHotspot && pickupDialog) {
+    postboxHotspot.addEventListener('click', () => {
+      status.textContent = '';
+      if (!userPausedBgm && bgm && bgm.paused) startBgm();
+      pickupDialog.showModal();
+      recipient.focus({ preventScroll: true });
+    });
+
+    // Clicking the backdrop outside the card closes the pickup dialog cleanly
+    pickupDialog.addEventListener('click', (event) => {
+      if (event.target === pickupDialog) {
+        pickupDialog.close();
+      }
+    });
   }
 
   pickupForm.addEventListener('submit', async (event) => {
@@ -685,6 +717,7 @@
     resetVideoAttachment();
     quill.classList.remove('is-writing', 'is-lifting');
     pick('waiting-letter').hidden = false;
+    if (postboxHotspot) postboxHotspot.hidden = false;
   });
 
   artwork.addEventListener('load', placeSceneDetails);

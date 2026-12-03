@@ -8,8 +8,8 @@
   <title>Volodymyr's Christmas Gift · Playground</title>
   <link rel="icon" href="postmark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600&family=Dancing+Script:wght@600;700&family=Ma+Shan+Zheng&display=swap" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="style.css?v=20261127a">
-  <script defer src="app.js?v=20261127a"></script>
+  <link rel="stylesheet" href="style.css?v=20261203a">
+  <script defer src="app.js?v=20261203a"></script>
 </head>
 <body>
   <main class="scene">
@@ -38,6 +38,40 @@
       <p class="eyebrow christmas-wish">Merry Christmas~</p>
       <h1 id="title">Volodymyr's<br>Christmas Gift</h1>
       <p class="subtitle">A little Christmas letter, written for you.</p>
+      <p class="postbox-hint"><span class="hint-star" aria-hidden="true">✦</span> Click the glowing postbox to open your letter</p>
+      <noscript><p class="notice">Turn on JavaScript to pick up your letter.</p></noscript>
+    </section>
+
+    <button id="postbox-hotspot" class="postbox-hotspot" type="button" aria-label="Click the glowing postbox to pick up your Christmas letter">
+      <span class="treasure-aura" aria-hidden="true"></span>
+      <span class="treasure-ring" aria-hidden="true"></span>
+      <svg class="treasure-star s1" viewBox="0 0 32 32" aria-hidden="true">
+        <path d="M16 1 C17 11, 21 15, 31 16 C21 17, 17 21, 16 31 C15 21, 11 17, 1 16 C11 15, 15 11, 16 1 Z" fill="currentColor"/>
+      </svg>
+      <svg class="treasure-star s2" viewBox="0 0 32 32" aria-hidden="true">
+        <path d="M16 1 C17 11, 21 15, 31 16 C21 17, 17 21, 16 31 C15 21, 11 17, 1 16 C11 15, 15 11, 16 1 Z" fill="currentColor"/>
+      </svg>
+      <svg class="treasure-star s3" viewBox="0 0 32 32" aria-hidden="true">
+        <path d="M16 1 C17 11, 21 15, 31 16 C21 17, 17 21, 16 31 C15 21, 11 17, 1 16 C11 15, 15 11, 16 1 Z" fill="currentColor"/>
+      </svg>
+      <svg class="treasure-star s4" viewBox="0 0 32 32" aria-hidden="true">
+        <path d="M16 1 C17 11, 21 15, 31 16 C21 17, 17 21, 16 31 C15 21, 11 17, 1 16 C11 15, 15 11, 16 1 Z" fill="currentColor"/>
+      </svg>
+      <span class="treasure-mote m1" aria-hidden="true"></span>
+      <span class="treasure-mote m2" aria-hidden="true"></span>
+      <span class="treasure-mote m3" aria-hidden="true"></span>
+      <span class="postbox-tooltip" aria-hidden="true">Open postbox</span>
+    </button>
+  </main>
+
+  <dialog id="pickup-dialog" class="pickup-dialog" aria-labelledby="pickup-dialog-title">
+    <div class="pickup-card">
+      <form method="dialog" class="close-form">
+        <button class="close-button" type="submit" aria-label="Close postbox">×</button>
+      </form>
+      <p class="eyebrow pickup-eyebrow">Christmas Post Office</p>
+      <h2 id="pickup-dialog-title" class="pickup-title">Collect Your Letter</h2>
+      <p class="pickup-lead">Enter your name and secret code to unlock the letter waiting inside.</p>
       <form id="pickup">
         <fieldset id="pickup-fields" disabled>
           <legend class="sr-only">Find your letter</legend>
@@ -53,9 +87,8 @@
         </fieldset>
         <p id="pickup-status" class="notice" role="status"></p>
       </form>
-      <noscript><p class="notice">Turn on JavaScript to pick up your letter.</p></noscript>
-    </section>
-  </main>
+    </div>
+  </dialog>
 
   <dialog id="mail" aria-labelledby="mail-title">
     <form method="dialog" class="close-form">
