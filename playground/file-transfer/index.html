@@ -3,76 +3,117 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#eef7ff">
+  <meta name="theme-color" content="#f3f8fc">
   <meta name="referrer" content="no-referrer">
-  <meta name="description" content="两台电脑之间的临时文件传输助手。配对后直接互传文件，无需账号。">
+  <meta name="description" content="让两台设备通过浏览器互传文件、临时聊天。打开邀请即可加入。">
   <title>File Bridge · 文件传输助手</title>
   <link rel="icon" href="../../images/favorite-avatar.jpg">
-  <link rel="stylesheet" href="style.css?v=20261109">
+  <link rel="stylesheet" href="style.css?v=20261202">
   <script defer src="vendor/peerjs-1.5.5.min.js"></script>
-  <script defer src="app.js?v=20261109-pairing-1"></script>
+  <script defer src="manual-pair.js?v=20261202"></script>
+  <script defer src="app.js?v=20261202"></script>
 </head>
 <body>
 <div class="page">
   <header class="topbar">
-    <a class="brand" href="../../"><img src="../../images/favorite-avatar.jpg" alt=""><span><strong>Wenzhe Sheng</strong><small>an interactive lab notebook</small></span></a>
+    <a class="brand" href="../../"><img src="../../images/favorite-avatar.jpg" alt="">Wenzhe Sheng</a>
     <a class="back" href="../">← Playground</a>
   </header>
   <main>
     <header class="intro">
-      <div><p class="eyebrow">PLAYGROUND / EVERYDAY TOOLS</p><h1>File <em>Bridge</em><span>文件传输助手</span></h1><p class="lead">让文件，从这台电脑到那台电脑。</p></div>
-      <div class="bridge" aria-hidden="true"><span class="laptop"></span><span class="bridge-line">↔</span><span class="laptop"></span><small>两端在线 · 即连即传</small></div>
+      <div><h1>File <em>Bridge</em></h1><p class="lead">两台设备之间，互传文件和文字。</p></div>
+      <div class="bridge" aria-hidden="true"><span class="laptop"></span><span class="bridge-line">⇄</span><span class="laptop"></span></div>
     </header>
-    <noscript><p class="notice">请启用 JavaScript 后使用文件传输。</p></noscript>
-    <div class="statusbar" role="status"><span id="connection-state" class="badge">尚未连接</span><span id="connection-detail">先连接两台设备，再选择文件。</span><button id="disconnect" class="text-button" hidden>断开连接</button></div>
+    <noscript><p class="notice">请启用 JavaScript 并刷新页面。</p></noscript>
+    <div class="statusbar"><span id="connection-state" class="badge" role="status">尚未连接</span><span id="connection-detail" role="status">创建邀请，或加入对方的连接。</span><button id="disconnect" type="button" class="text-button" hidden>断开连接</button></div>
     <p id="notice" class="notice" role="status" hidden></p>
+    <div id="join-retry" class="notice" hidden>
+      <p id="join-retry-tip" role="status"></p>
+      <button id="retry-code" type="button" class="secondary">用原码重试</button>
+    </div>
     <div class="workspace">
-      <section class="pair-panel" aria-labelledby="pair-title">
-        <div class="section-head"><h2 id="pair-title">连接设备</h2><span>01 / CONNECT</span></div>
+      <section id="pair-panel" class="pair-panel" aria-labelledby="pair-title">
+        <div class="section-head"><h2 id="pair-title">连接另一台设备</h2></div>
         <div id="pair-actions">
-          <p class="muted">两台电脑都打开这个页面。一台创建，另一台加入。</p>
-          <button id="create" class="primary wide">创建临时连接 <span>↗</span></button>
-          <div class="divider"><span>或者，加入另一台电脑</span></div>
-          <form id="join-form"><label for="join-code">对方的配对码或邀请链接</label><input id="join-code" type="text" placeholder="粘贴链接 / XXXX-XXXX-XXXX-XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="2048"><button id="join" class="secondary wide" type="submit">连接对方</button></form>
-        </div>
-        <div id="room" hidden><p id="room-caption" class="muted">在另一台电脑输入配对码</p><output id="room-code"></output><div class="button-row"><button id="copy-code" class="secondary">复制配对码</button><button id="copy-link" class="secondary">复制邀请链接</button></div><p id="room-help" class="fine">等待配对时，15 分钟后失效。仅分享给你自己的设备。</p></div>
-        <div class="connection-notes"><p><span class="dot"></span>同一 Wi-Fi 下通常更容易连接</p><p><span class="dot"></span>跨网络先尝试直连，失败可配置中转</p><p><span class="dot"></span>传输期间，请保持两端页面打开</p></div>
-        <section id="chat-panel" class="chat-panel" aria-labelledby="chat-title" hidden>
-          <div class="chat-heading"><h2 id="chat-title">临时聊天</h2><button id="clear-chat" class="text-button" type="button">清空本机</button></div>
-          <p id="chat-help" class="fine">仅本次连接 · 断开或刷新后清空</p>
-          <p id="chat-empty" class="chat-empty">发一句话，或把一段文字传到另一台电脑。</p>
-          <div id="chat-log" class="chat-log" role="log" aria-label="临时聊天记录" aria-live="polite" aria-relevant="additions text" tabindex="0"></div>
-          <button id="chat-latest" type="button" class="text-button" hidden>有新消息 ↓</button>
-          <form id="chat-form">
-            <label for="chat-input">发送消息</label>
-            <textarea id="chat-input" rows="3" maxlength="1000" placeholder="输入文字…" aria-describedby="chat-shortcuts chat-feedback" disabled></textarea>
-            <div class="chat-compose-footer"><span id="chat-count">0 / 1000</span><button id="send-chat" class="primary" type="submit" disabled>发送</button></div>
-            <p id="chat-shortcuts" class="fine">Enter 发送 · Shift+Enter 换行<br>只保留最近 200 条；清空本机不影响对方。</p>
-            <p id="chat-feedback" class="fine" role="status"></p>
+          <p class="muted">创建邀请，把链接发给另一台电脑或手机。对方打开即可加入。</p>
+          <button id="create" type="button" class="primary wide">创建邀请</button>
+          <div class="divider"><span>已有邀请</span></div>
+          <form id="join-form">
+            <label for="join-code">配对码或邀请链接</label>
+            <div class="join-fields"><input id="join-code" type="text" placeholder="粘贴链接或 16 位配对码" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="2048"><button id="join" class="secondary" type="submit">加入</button></div>
           </form>
-        </section>
+        </div>
+        <div id="room" hidden>
+          <p id="room-caption" class="muted">把邀请链接发给另一台设备。</p>
+          <div id="room-share">
+            <button id="copy-link" class="primary wide" type="button">复制邀请链接</button>
+            <input id="copy-fallback" type="text" aria-label="手动复制邀请信息" readonly hidden>
+            <div class="code-box">
+              <span class="code-label">也可输入配对码</span>
+              <output id="room-code" aria-label="配对码"></output>
+              <button id="copy-code" class="text-button" type="button">复制配对码</button>
+            </div>
+          </div>
+          <p id="room-help" class="fine">等待配对时，邀请有效期为 15 分钟。</p>
+        </div>
+        <p class="connection-notes fine">两端请保持页面打开。</p>
+        <details id="manual-pair" class="manual-pair">
+          <summary>配对服务连不上？手动配对</summary>
+          <div class="manual-body">
+            <p>两端都打开此处，通过自己的私聊交换邀请文本和回复文本。请只发给要连接的设备，文本包含临时连接凭据和网络信息。</p>
+            <button id="manual-create" type="button" class="secondary">生成手动邀请</button>
+            <div id="manual-output-wrap" hidden>
+              <label for="manual-output">发给对方的文本</label>
+              <textarea id="manual-output" readonly rows="3" spellcheck="false" aria-label="发给对方的手动配对文本"></textarea>
+              <button id="manual-copy" type="button" class="secondary">复制文本</button>
+            </div>
+            <label for="manual-input">对方发来的邀请或回复</label>
+            <textarea id="manual-input" rows="3" maxlength="65536" spellcheck="false" autocomplete="off" autocapitalize="none" placeholder="在这里粘贴完整文本"></textarea>
+            <div class="button-row">
+              <button id="manual-apply" type="button" class="primary">生成回复</button>
+              <button id="manual-cancel" type="button" class="text-button" hidden>取消手动配对</button>
+            </div>
+            <p id="manual-status" class="fine" role="status"></p>
+            <p class="fine">手动配对省去公共配对服务。网络限制设备直连时，仍可能需要下方的 TURN 中转配置。</p>
+          </div>
+        </details>
       </section>
       <section class="transfer-panel" aria-labelledby="transfer-title">
-        <div class="section-head"><h2 id="transfer-title">传送文件</h2><span>02 / TRANSFER</span></div>
-        <div id="drop-zone" class="drop-zone" aria-disabled="true">
-          <svg viewBox="0 0 64 64" width="64" height="64" fill="none" aria-hidden="true"><path d="M13 20h15l5 6h18v25H13z" fill="#dceeff" stroke="currentColor" stroke-width="1.5"/><path d="M32 40V9m-8 8 8-8 8 8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          <h3>把文件拖到这里</h3><p id="drop-hint">连接后即可发送，支持多选文件</p><button id="choose-files" class="primary" disabled>选择文件</button><input id="file-input" type="file" multiple hidden>
+        <div class="section-head"><h2 id="transfer-title">传送文件</h2></div>
+        <div id="incoming" class="incoming" hidden>
+          <p class="incoming-label">对方想发给你</p><h3 id="incoming-name"></h3><p id="incoming-size"></p>
+          <div class="button-row"><button id="accept" type="button" class="primary">选择保存位置并接收</button><button id="reject" type="button" class="secondary">拒绝</button></div><p id="receive-hint" class="fine"></p>
         </div>
-        <div class="transfer-meta"><span>无需登录 · 文件不存入网站</span><span id="storage-mode">检测接收方式中</span></div>
-        <div id="incoming" class="incoming" hidden><p class="eyebrow">INCOMING / 收到文件请求</p><h3 id="incoming-name"></h3><p id="incoming-size"></p><div class="button-row"><button id="accept" class="primary">选择保存位置并接收</button><button id="reject" class="secondary">拒绝</button></div><p id="receive-hint" class="fine"></p></div>
-        <div class="history-head"><h3>本次传输 <span id="queue-count"></span></h3><button id="clear-history" class="text-button">清空已完成记录</button></div>
-        <p id="empty-history" class="empty">还没有文件经过这座小桥。</p><div id="transfers" class="transfers" aria-label="传输记录"></div>
+        <div id="drop-zone" class="drop-zone" aria-disabled="true">
+          <svg viewBox="0 0 64 64" width="52" height="52" fill="none" aria-hidden="true"><path d="M13 20h15l5 6h18v25H13z" fill="#dceeff" stroke="currentColor" stroke-width="1.5"/><path d="M32 40V9m-8 8 8-8 8 8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <h3>把文件拖到这里</h3><p id="drop-hint">连接后即可发送，支持多选文件</p><button id="choose-files" class="primary" type="button" disabled>选择文件</button><input id="file-input" type="file" multiple hidden>
+        </div>
+        <div class="transfer-meta"><span id="storage-mode">正在检测接收方式</span></div>
+        <div class="history-head"><h3>传输记录 <span id="queue-count"></span></h3><button id="clear-history" class="text-button" type="button">清空已完成记录</button></div>
+        <p id="empty-history" class="empty">本次连接暂无文件。</p><div id="transfers" class="transfers" aria-label="传输记录"></div>
+      </section>
+      <section id="chat-panel" class="chat-panel" aria-labelledby="chat-title" hidden>
+        <div class="chat-heading"><h2 id="chat-title">临时聊天</h2><button id="clear-chat" class="text-button" type="button">清空本机</button></div>
+        <p id="chat-help" class="fine">断开或刷新后清空</p>
+        <p id="chat-empty" class="chat-empty">还没有消息。</p>
+        <div id="chat-log" class="chat-log" role="log" aria-label="临时聊天记录" aria-live="polite" aria-relevant="additions text" tabindex="0"></div>
+        <button id="chat-latest" type="button" class="text-button" hidden>有新消息 ↓</button>
+        <form id="chat-form">
+          <label for="chat-input">发送消息</label><textarea id="chat-input" rows="3" maxlength="1000" placeholder="输入或粘贴文字…" aria-describedby="chat-shortcuts chat-feedback" disabled></textarea>
+          <div class="chat-compose-footer"><span id="chat-count">0 / 1000</span><button id="send-chat" class="primary" type="submit" disabled>发送</button></div>
+          <p id="chat-shortcuts" class="fine">Enter 发送，Shift+Enter 换行。每端保留最近 200 条。</p><p id="chat-feedback" class="fine" role="status"></p>
+        </form>
       </section>
     </div>
-    <section class="help">
-      <details><summary>跨网络连不上？配置中转服务</summary><div class="details-body"><p>默认使用直连，不含可用的 TURN 中转账号。校园网、公司网或部分移动网络可能限制直连。如果有自己的 TURN 服务，可在两端分别填写；设置仅保留在当前页面，刷新后清除。</p>
-        <fieldset id="network-settings"><legend>连接设置（开始连接前填写）</legend><label for="turn-urls">TURN 地址（每行一个）</label><textarea id="turn-urls" rows="2" placeholder="turn:your-server.example:3478&#10;turns:your-server.example:5349"></textarea><div class="field-grid"><div><label for="turn-user">用户名</label><input id="turn-user" autocomplete="off"></div><div><label for="turn-password">密码 / 临时凭据</label><input id="turn-password" type="password" autocomplete="off"></div></div><label class="checkbox"><input id="relay-only" type="checkbox">仅通过中转连接（用于检查中转是否可用）</label></fieldset>
-        <p class="fine">连接失败也可以让两台电脑接入同一 Wi-Fi 或手机热点，并检查 VPN、访客网络及设备隔离设置。</p></div></details>
-      <details id="connection-debug" hidden><summary>连接诊断（仅在本机显示）</summary><div class="details-body"><p>如果配对仍然失败，可以把下方文字复制给维护者。这里只记录阶段和连接状态，不含配对码、文件内容、聊天内容、IP 地址或中转密码。</p><pre id="connection-diagnostic" style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;user-select:all"></pre></div></details>
-      <details><summary>文件如何传输？能传多大的文件？</summary><div class="details-body"><p>配对通过公共 PeerJS 信令服务建立连接；文件通过 WebRTC 加密传输。默认不配置中转，文件直接在两台设备间传递。配置 TURN 后，中转服务器会转发加密流量，并可能产生流量费用。</p><p>桌面 Chrome / Edge 在支持保存接口时，可边接收边写入硬盘，适合大文件。其他浏览器采用内存接收，本页所有待下载文件合计限制为 128 MiB；下载后可清空记录释放空间。暂不支持文件夹、断点续传或离线投递。中断后请重新发送。</p><p>配对需要互联网，两端必须同时在线。邀请链接和配对码相当于临时钥匙，请勿公开。信令服务和 STUN / TURN 服务会接触连接所需的网络信息。此页面不加载网站统计脚本，不在服务器存储文件或传输记录。</p><p>传输速度取决于实际网络与硬盘，没有固定速率保证。首次使用，建议先传一个小文件确认连接。</p></div></details>
+    <section class="help" aria-label="连接帮助和设置">
+      <details id="turn-settings"><summary>设置 TURN 中转服务</summary><div class="details-body">
+        <p>如果两台设备直连失败，又有可用的 TURN 账号，请在开始连接前在两端填入地址和凭据。中转会转发加密流量，费用取决于服务商。配置仅保留在当前页面。</p>
+        <fieldset id="network-settings"><legend>中转服务</legend><label for="turn-urls">TURN 地址（每行一个）</label><textarea id="turn-urls" rows="2" placeholder="turn:your-server.example:3478&#10;turns:your-server.example:5349"></textarea><div class="field-grid"><div><label for="turn-user">用户名</label><input id="turn-user" autocomplete="off"></div><div><label for="turn-password">密码或临时凭据</label><input id="turn-password" type="password" autocomplete="off"></div></div><label class="checkbox"><input id="relay-only" type="checkbox">仅通过中转连接</label></fieldset>
+        <p class="fine">同一 Wi-Fi 也可能启用设备隔离。可尝试同一手机热点，并检查浏览器的本地网络访问权限。</p></div></details>
+      <details id="connection-debug" hidden><summary>查看连接诊断</summary><div class="details-body"><p>向维护者反馈时可复制下方文字。诊断仅在本机显示，包含连接阶段和状态。</p><pre id="connection-diagnostic"></pre></div></details>
+      <details><summary>文件如何保存？能传多大的文件？</summary><div class="details-body"><p>两端通过 WebRTC 加密传输文件。直接连接时，文件在设备之间传递。普通邀请依赖公共 PeerJS 配对服务。</p><p>桌面 Chrome 或 Edge 支持选择保存位置时，可边接收边写入硬盘。其他浏览器先接收到内存，完成后点“下载”。待下载文件合计上限为 128 MiB，下载后清空记录可释放空间。</p><p>传输期间请保持设备在线。如需发送文件夹，可先压缩成 ZIP。中断后需重新发送。</p></div></details>
     </section>
   </main>
-  <footer><span>FILE BRIDGE <span class="footer-separator">/</span> a small tool for everyday work</span><a href="../">更多 Playground 实验 ↗</a></footer>
 </div>
 </body>
 </html>

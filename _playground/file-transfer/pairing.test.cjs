@@ -36,7 +36,11 @@ PeerServer({port:0,host:'127.0.0.1'}, s => { signal = s; });
         const sign = crypto.subtle.sign.bind(crypto.subtle);
         crypto.subtle.sign = async (...args) => { await new Promise(r => setTimeout(r,2000)); return sign(...args); };
       }
-      if (blockSDP) RTCPeerConnection.prototype.setRemoteDescription = () => new Promise(() => {});
+      if (blockSDP) {
+        const original = RTCPeerConnection.prototype.setRemoteDescription;
+        RTCPeerConnection.prototype.setRemoteDescription = () => new Promise(() => {});
+        window.__unblockNextConnection = () => { RTCPeerConnection.prototype.setRemoteDescription = original; };
+      }
       if (blockProof) crypto.subtle.sign = () => new Promise(() => {});
       window.__iceFailures=[];
       const add = RTCPeerConnection.prototype.addIceCandidate;
@@ -53,7 +57,16 @@ PeerServer({port:0,host:'127.0.0.1'}, s => { signal = s; });
   function pass(text) { checks.push(text); console.log('PASS', text); }
   try {
     const host=await page(), guest=await page({slowSDP:true});
-    await join(guest,await create(host));
+    const firstCode = await create(host);
+    if (process.env.PAIRING_PROBE !== '1') {
+      // PeerJS normally emits network error then disconnected when a WebSocket is interrupted.
+      await host.evaluate(() => window.__peer.socket._socket.close());
+      await host.waitForFunction(() => document.getElementById('connection-state').textContent === '正在恢复配对');
+      await host.waitForFunction(() => document.getElementById('connection-state').textContent === '等待另一台设备');
+      assert.equal(await host.locator('#room-code').textContent(), firstCode);
+      pass('Transient signaling disconnect preserves the host room and restores its registration');
+    }
+    await join(guest,firstCode);
     if (process.env.PAIRING_PROBE === '1') {
       await new Promise(r=>setTimeout(r,4000));
       const result=await Promise.all([host,guest].map(snapshot));console.log(JSON.stringify(result));
@@ -66,7 +79,11 @@ PeerServer({port:0,host:'127.0.0.1'}, s => { signal = s; });
     await host.waitForFunction(()=>document.querySelector('.chat-text')?.textContent==='慢速协商后也能聊天');
     await host.locator('#disconnect').click();
     const slowHost=await page({slowSDP:true,slowProof:true}), slowGuest=await page({slowSDP:true,slowProof:true});
-    await join(slowGuest,await create(slowHost));await paired(slowHost,slowGuest);
+    await join(slowGuest,await create(slowHost));
+    await slowHost.waitForFunction(() => document.getElementById('connection-state').textContent === '正在验证');
+    await slowHost.evaluate(() => window.__peer.socket._socket.close());
+    await paired(slowHost,slowGuest);
+    pass('An open data channel can finish authentication after losing signaling');
     pass('Both peers may apply SDP and calculate handshake proofs slowly');await slowHost.locator('#disconnect').click();
     const room=await page(), blocked=await page({blockProof:true}), retry=await page();
     const code=await create(room);await room.clock.install();await join(blocked,code);
@@ -91,9 +108,60 @@ PeerServer({port:0,host:'127.0.0.1'}, s => { signal = s; });
     await networkHost.clock.resume();await join(networkRetry,networkCode);await paired(networkHost,networkRetry);
     pass('Unopened-channel timeout discards queued candidates and keeps room reusable');
     await networkHost.locator('#disconnect').click();
+    const retryCode = await create(networkHost);
+    if (await blockedNetwork.locator('#disconnect').isVisible()) await blockedNetwork.locator('#disconnect').click();
+    await blockedNetwork.clock.install();
+    await join(blockedNetwork, retryCode);
+    await networkHost.waitForFunction(() => document.getElementById('connection-detail').textContent.startsWith('2/3'));
+    assert.equal(await blockedNetwork.locator('#retry-code').isVisible(), false);
+    await blockedNetwork.clock.fastForward(8200);
+    assert.equal(await blockedNetwork.locator('#retry-code').isVisible(), true);
+    assert.match(await blockedNetwork.locator('#join-retry-tip').textContent(), /直连/);
+    assert.equal(await networkHost.locator('#retry-code').isVisible(), false);
+    await blockedNetwork.evaluate(() => window.__unblockNextConnection());
+    await blockedNetwork.locator('#retry-code').click();
+    await blockedNetwork.clock.resume();
+    await paired(networkHost, blockedNetwork);
+    assert.equal(await blockedNetwork.locator('#retry-code').isVisible(), false);
+    assert.equal(await blockedNetwork.locator('#join-code').inputValue(), retryCode);
+    pass('Stalled guest sees direct-connection help and retries with the same code in one click');
+    await networkHost.locator('#disconnect').click();
     const badCode=await page();await join(badCode,'AAAA-BBBB-CCCC-DDDD');
     await badCode.waitForFunction(()=>document.getElementById('notice').textContent.includes('未找到对方'));
     assert.equal(await badCode.locator('#join').isDisabled(),false);pass('Unavailable room gives actionable error and enables retry');
+    const restart = await page();
+    await restart.evaluate(() => {
+      const digest = crypto.subtle.digest.bind(crypto.subtle);
+      crypto.subtle.digest = (...args) => {
+        crypto.subtle.digest = digest;
+        return new Promise((_, reject) => { window.__rejectFirstDigest = () => reject(new Error('delayed first attempt')); });
+      };
+    });
+    await restart.locator('#create').click();
+    await restart.waitForFunction(() => typeof window.__rejectFirstDigest === 'function');
+    await restart.locator('#disconnect').click();
+    const freshCode = await create(restart);
+    await restart.evaluate(() => window.__rejectFirstDigest());
+    await join(badCode, freshCode); await paired(restart, badCode);
+    pass('Delayed failure from a canceled pairing attempt leaves the new room available');
+    const signalGuest = await page();
+    await signalGuest.clock.install();
+    await signalGuest.evaluate(() => {
+      const original = crypto.subtle.digest.bind(crypto.subtle);
+      crypto.subtle.digest = () => {
+        crypto.subtle.digest = original;
+        return new Promise(() => {});
+      };
+    });
+    await join(signalGuest, freshCode);
+    await signalGuest.clock.fastForward(8200);
+    assert.equal(await signalGuest.locator('#retry-code').isVisible(), true);
+    assert.match(await signalGuest.locator('#join-retry-tip').textContent(), /公共配对服务/);
+    await signalGuest.locator('#disconnect').click();
+    await signalGuest.clock.fastForward(31000);
+    assert.equal(await signalGuest.locator('#retry-code').isVisible(), false);
+    assert.equal(await signalGuest.locator('#connection-state').textContent(), '尚未连接');
+    pass('Public signaling stall offers stage-specific help; canceling removes the timer and retry control');
     assert.deepEqual(errors, []);
   } finally {
     await fs.writeFile(path.join(root,'design-previews/file-transfer/pairing-test-results.json'),JSON.stringify({checks,errors},null,2));
