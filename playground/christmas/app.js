@@ -43,7 +43,6 @@
   const pickupDialog = pick('pickup-dialog');
   const pickupForm = pick('pickup');
   const pickupFields = pick('pickup-fields');
-  const recipient = pick('recipient');
   const code = pick('pickup-code');
   const status = pick('pickup-status');
   const bgm = pick('bgm');
@@ -69,10 +68,6 @@
   let userPausedBgm = false;
   let bgmPausedForVideo = false;
 
-  function normalizeName(value) {
-    return (value || '').trim().normalize('NFKC').toLowerCase().replace(/\s+/g, '');
-  }
-
   function normalizeCode(value) {
     return (value || '').trim().normalize('NFKC').toUpperCase().replace(/\s+/g, '');
   }
@@ -94,13 +89,13 @@
     return hex;
   }
 
-  async function deriveSlotKeys(normName, normCode, saltB64, iterations) {
+  async function deriveSlotKeys(normCode, saltB64, iterations) {
     const subtle = window.crypto && window.crypto.subtle;
     if (!subtle) {
       throw new Error('Secure context required for encrypted letters.');
     }
     const enc = new TextEncoder();
-    const secretBytes = enc.encode(`${normName}\0${normCode}`);
+    const secretBytes = enc.encode(normCode);
     const baseKey = await subtle.importKey('raw', secretBytes, 'PBKDF2', false, ['deriveBits']);
     const bits = await subtle.deriveBits(
       {
@@ -162,15 +157,13 @@
     return vaultIndexCache;
   }
 
-  async function unlockVaultLetter(rawName, rawCode) {
+  async function unlockVaultLetter(rawCode) {
     const index = await loadVaultIndex();
     if (!index || !Array.isArray(index.slots) || !index.slots.length) {
       return null;
     }
-    const normName = normalizeName(rawName);
     const normCode = normalizeCode(rawCode);
     const { tag, encKey, macKey } = await deriveSlotKeys(
-      normName,
       normCode,
       index.saltB64,
       index.iterations || 120000
@@ -614,17 +607,11 @@
     startQuillWriting(560);
   }
 
-  function openLetterDialog(letterData) {
-    status.textContent = '';
-    code.value = '';
-    if (pickupDialog && pickupDialog.open) {
-      pickupDialog.close();
-    }
+  function openSealedEnvelope() {
     clearOpenTimers();
     stopWriting();
-    pick('envelope-recipient').textContent = letterData.envelopeRecipient || ('To: ' + demo.recipient);
-    writeChars = prepareLetterContent(letterData);
-    prepareVideoAttachment(letterData.video);
+    resetVideoAttachment();
+    pick('envelope-recipient').textContent = 'For You';
     sealed.hidden = false;
     letterWrap.hidden = true;
     mail.showModal();
@@ -633,57 +620,16 @@
     deliver();
   }
 
-  if (postboxHotspot && pickupDialog) {
-    postboxHotspot.addEventListener('click', () => {
-      status.textContent = '';
-      if (!userPausedBgm && bgm && bgm.paused) startBgm();
-      pickupDialog.showModal();
-      recipient.focus({ preventScroll: true });
-    });
-
-    // Clicking the backdrop outside the card closes the pickup dialog cleanly
-    pickupDialog.addEventListener('click', (event) => {
-      if (event.target === pickupDialog) {
-        pickupDialog.close();
-      }
-    });
-  }
-
-  pickupForm.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    const rawName = recipient.value;
-    const rawCode = code.value;
-    const normName = normalizeName(rawName);
-    const normCode = normalizeCode(rawCode);
-
-    if (normName === normalizeName(demo.recipient) && normCode === normalizeCode(demo.code)) {
-      openLetterDialog(demo);
-      return;
+  function unsealAndShowLetter(letterData) {
+    status.textContent = '';
+    code.value = '';
+    if (pickupDialog && pickupDialog.open) {
+      pickupDialog.close();
     }
+    pick('envelope-recipient').textContent = letterData.envelopeRecipient || ('To: ' + demo.recipient);
+    writeChars = prepareLetterContent(letterData);
+    prepareVideoAttachment(letterData.video);
 
-    pickupFields.disabled = true;
-    status.textContent = 'Checking the post office shelves…';
-    try {
-      const unlocked = await unlockVaultLetter(rawName, rawCode);
-      if (!unlocked) {
-        status.textContent = 'We couldn’t find that letter. Please check your name and secret code.';
-        return;
-      }
-      openLetterDialog(unlocked);
-    } catch {
-      status.textContent = 'We couldn’t open the mailbox right now. Please try again.';
-    } finally {
-      pickupFields.disabled = false;
-    }
-  });
-
-  for (const input of [recipient, code]) {
-    input.addEventListener('input', () => { status.textContent = ''; });
-  }
-
-  envelope.addEventListener('click', () => {
-    if (isOpening) return;
-    delivery?.cancel();
     if (motion.matches) {
       revealLetter();
       return;
@@ -699,6 +645,60 @@
     openTimers.push(setTimeout(() => {
       revealLetter();
     }, 960));
+  }
+
+  if (postboxHotspot) {
+    postboxHotspot.addEventListener('click', () => {
+      if (!userPausedBgm && bgm && bgm.paused) startBgm();
+      openSealedEnvelope();
+    });
+  }
+
+  if (pickupDialog) {
+    pickupDialog.addEventListener('click', (event) => {
+      if (event.target === pickupDialog) {
+        pickupDialog.close();
+      }
+    });
+  }
+
+  pickupForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const rawCode = code.value;
+    const normCode = normalizeCode(rawCode);
+
+    if (normCode === normalizeCode(demo.code)) {
+      unsealAndShowLetter(demo);
+      return;
+    }
+
+    pickupFields.disabled = true;
+    status.textContent = 'Checking your code…';
+    try {
+      const unlocked = await unlockVaultLetter(rawCode);
+      if (!unlocked) {
+        status.textContent = 'That code doesn’t match any letter. Please check and try again.';
+        return;
+      }
+      unsealAndShowLetter(unlocked);
+    } catch {
+      status.textContent = 'We couldn’t open the seal right now. Please try again.';
+    } finally {
+      pickupFields.disabled = false;
+    }
+  });
+
+  code.addEventListener('input', () => { status.textContent = ''; });
+
+  envelope.addEventListener('click', () => {
+    if (isOpening) return;
+    delivery?.cancel();
+    status.textContent = '';
+    code.value = '';
+    if (pickupDialog) {
+      pickupDialog.showModal();
+      code.focus({ preventScroll: true });
+    }
   });
 
   skipBtn.addEventListener('click', () => {

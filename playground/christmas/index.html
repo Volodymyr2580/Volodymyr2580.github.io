@@ -8,8 +8,8 @@
   <title>Volodymyr's Christmas Gift · Playground</title>
   <link rel="icon" href="postmark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600&family=Dancing+Script:wght@600;700&family=Ma+Shan+Zheng&display=swap" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="style.css?v=20261203a">
-  <script defer src="app.js?v=20261203a"></script>
+  <link rel="stylesheet" href="style.css?v=20261203b">
+  <script defer src="app.js?v=20261203b"></script>
 </head>
 <body>
   <main class="scene">
@@ -38,11 +38,10 @@
       <p class="eyebrow christmas-wish">Merry Christmas~</p>
       <h1 id="title">Volodymyr's<br>Christmas Gift</h1>
       <p class="subtitle">A little Christmas letter, written for you.</p>
-      <p class="postbox-hint"><span class="hint-star" aria-hidden="true">✦</span> Click the glowing postbox to open your letter</p>
       <noscript><p class="notice">Turn on JavaScript to pick up your letter.</p></noscript>
     </section>
 
-    <button id="postbox-hotspot" class="postbox-hotspot" type="button" aria-label="Click the glowing postbox to pick up your Christmas letter">
+    <button id="postbox-hotspot" class="postbox-hotspot" type="button" aria-label="Open the glowing postbox to collect your Christmas letter">
       <span class="treasure-aura" aria-hidden="true"></span>
       <span class="treasure-ring" aria-hidden="true"></span>
       <svg class="treasure-star s1" viewBox="0 0 32 32" aria-hidden="true">
@@ -60,30 +59,25 @@
       <span class="treasure-mote m1" aria-hidden="true"></span>
       <span class="treasure-mote m2" aria-hidden="true"></span>
       <span class="treasure-mote m3" aria-hidden="true"></span>
-      <span class="postbox-tooltip" aria-hidden="true">Open postbox</span>
     </button>
   </main>
 
   <dialog id="pickup-dialog" class="pickup-dialog" aria-labelledby="pickup-dialog-title">
     <div class="pickup-card">
       <form method="dialog" class="close-form">
-        <button class="close-button" type="submit" aria-label="Close postbox">×</button>
+        <button class="close-button pickup-close" type="submit" aria-label="Close code prompt">×</button>
       </form>
-      <p class="eyebrow pickup-eyebrow">Christmas Post Office</p>
-      <h2 id="pickup-dialog-title" class="pickup-title">Collect Your Letter</h2>
-      <p class="pickup-lead">Enter your name and secret code to unlock the letter waiting inside.</p>
+      <p class="eyebrow pickup-eyebrow">Wax Seal Passcode</p>
+      <h2 id="pickup-dialog-title" class="pickup-title">Unlock Your Letter</h2>
+      <p class="pickup-lead">Enter your secret code to break the seal.</p>
       <form id="pickup">
         <fieldset id="pickup-fields" disabled>
-          <legend class="sr-only">Find your letter</legend>
+          <legend class="sr-only">Enter your secret code</legend>
           <div class="field">
-            <label for="recipient">Your name</label>
-            <input id="recipient" type="text" autocomplete="name" maxlength="80" required>
+            <label for="pickup-code">Secret code</label>
+            <input id="pickup-code" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="80" placeholder="e.g. SNOW-2026" required>
           </div>
-          <div class="field">
-            <label for="pickup-code">Your secret code</label>
-            <input id="pickup-code" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="80" required>
-          </div>
-          <button class="pickup-button" type="submit">Open my letter <span aria-hidden="true">→</span></button>
+          <button class="pickup-button" type="submit">Break the seal <span aria-hidden="true">→</span></button>
         </fieldset>
         <p id="pickup-status" class="notice" role="status"></p>
       </form>

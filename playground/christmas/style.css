@@ -201,30 +201,6 @@ h1 {
   font: 400 clamp(1rem, 1.75vw, 1.45rem)/1.45 var(--serif);
   text-shadow: 0 2px 12px rgba(5, 13, 24, .65);
 }
-.postbox-hint {
-  display: inline-flex;
-  align-items: center;
-  gap: .5rem;
-  margin-block-start: 1.55rem;
-  padding: .42rem .92rem;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 213, 148, .32);
-  background: rgba(9, 23, 40, .42);
-  backdrop-filter: blur(8px);
-  color: #ffe3b8;
-  font: italic 400 clamp(.86rem, 1.25vw, 1rem)/1.35 var(--serif);
-  letter-spacing: .02em;
-  text-shadow: 0 1px 6px rgba(5, 13, 24, .7);
-}
-.hint-star {
-  color: #ffd98a;
-  font-style: normal;
-  animation: hint-glint 2.6s ease-in-out infinite;
-}
-@keyframes hint-glint {
-  0%, 100% { opacity: .65; transform: scale(.9); }
-  50% { opacity: 1; transform: scale(1.18); }
-}
 
 /* ===== Treasure-Hunt Glowing Postbox Hotspot ===== */
 .postbox-hotspot {
@@ -333,30 +309,6 @@ h1 {
 .treasure-mote.m1 { inset-inline-start: 42%; --dur: 3.2s; --delay: .2s; }
 .treasure-mote.m2 { inset-inline-start: 56%; --dur: 3.8s; --delay: 1.4s; }
 .treasure-mote.m3 { inset-inline-start: 49%; --dur: 2.9s; --delay: 2.3s; }
-.postbox-tooltip {
-  position: absolute;
-  inset-block-start: -1.9rem;
-  inset-inline-start: 50%;
-  translate: -50% 6px;
-  white-space: nowrap;
-  padding: .34rem .82rem;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 216, 148, .58);
-  background: rgba(11, 26, 46, .84);
-  backdrop-filter: blur(8px);
-  color: #fff2d6;
-  font: 500 .8rem/1.2 var(--sans);
-  letter-spacing: .04em;
-  box-shadow: 0 8px 22px rgba(3, 9, 18, .55);
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity .24s ease, translate .24s var(--ease);
-}
-.postbox-hotspot:hover .postbox-tooltip,
-.postbox-hotspot:focus-visible .postbox-tooltip {
-  opacity: 1;
-  translate: -50% 0;
-}
 @keyframes treasure-breathe {
   0%, 100% { opacity: .66; transform: scale(.94); }
   50% { opacity: 1; transform: scale(1.08); }
@@ -378,85 +330,116 @@ h1 {
   100% { opacity: 0; transform: translate(2px, -58px) scale(.3); }
 }
 
-/* ===== Pop-Up Pickup Dialog ===== */
+/* ===== Golden Code Unlock Dialog ===== */
 .pickup-dialog {
   position: fixed;
   inset: 0;
   margin: auto;
-  inline-size: min(28.5rem, calc(100% - 2rem));
+  inline-size: min(26rem, calc(100% - 2rem));
   block-size: fit-content;
   max-block-size: calc(100dvh - 2rem);
   padding: 0;
   border: 0;
   overflow: visible;
   background: transparent;
-  color: var(--ivory);
+  color: #361e12;
 }
 .pickup-dialog::backdrop {
-  background: rgba(6, 16, 30, .68);
+  background: rgba(6, 14, 26, .62);
   backdrop-filter: blur(4px);
-  animation: dusk .36s var(--ease) both;
+  animation: dusk .32s var(--ease) both;
 }
 .pickup-card {
   position: relative;
-  padding: clamp(1.7rem, 5vw, 2.35rem);
+  padding: clamp(1.75rem, 5vw, 2.3rem);
   border-radius: 14px;
-  border: 1px solid rgba(255, 213, 148, .34);
+  border: 1px solid rgba(255, 245, 214, .75);
   background:
-    radial-gradient(ellipse at top left, rgba(44, 72, 110, .38), transparent 60%),
-    linear-gradient(165deg, rgba(14, 30, 52, .94), rgba(9, 20, 36, .96));
-  backdrop-filter: blur(18px);
+    radial-gradient(ellipse at 18% 12%, rgba(255, 250, 232, .82), transparent 56%),
+    radial-gradient(ellipse at 85% 90%, rgba(176, 118, 42, .42), transparent 62%),
+    linear-gradient(155deg, #f8e4b4 0%, #e8c279 48%, #d29f4c 100%);
   box-shadow:
-    0 24px 64px rgba(2, 7, 15, .74),
-    0 0 38px rgba(255, 204, 130, .12),
-    inset 0 1px 0 rgba(255, 245, 224, .18);
-  animation: dialog-rise .38s var(--ease) both;
+    0 24px 62px rgba(3, 8, 17, .74),
+    0 0 46px rgba(255, 212, 128, .32),
+    inset 0 1px 0 rgba(255, 252, 242, .85),
+    inset 0 0 28px rgba(145, 92, 26, .22);
+  animation: dialog-rise .34s var(--ease) both;
+}
+.pickup-card::before {
+  content: "";
+  position: absolute;
+  inset: 9px;
+  border-radius: 9px;
+  border: 1px solid rgba(116, 68, 22, .24);
+  pointer-events: none;
 }
 @keyframes dialog-rise {
-  from { opacity: 0; transform: translateY(14px) scale(.96); }
+  from { opacity: 0; transform: translateY(14px) scale(.95); }
   to { opacity: 1; transform: none; }
 }
+.pickup-close {
+  border-color: rgba(102, 54, 18, .35);
+  background: rgba(255, 246, 224, .58);
+  color: #4b2416;
+}
+.pickup-close:hover {
+  background: var(--wax);
+  border-color: var(--wax);
+  color: #fff6e6;
+}
 .pickup-eyebrow {
-  color: #ffd79e;
-  margin-block-end: .45rem;
+  color: #7c351f;
+  font-weight: 700;
+  margin-block-end: .4rem;
 }
 .pickup-title {
-  font: 400 clamp(1.65rem, 4.5vw, 2.1rem)/1.15 var(--serif);
-  color: #fff4e0;
-  margin-block-end: .55rem;
+  font: 600 clamp(1.55rem, 4.5vw, 1.95rem)/1.18 var(--serif);
+  color: #361c10;
+  margin-block-end: .45rem;
 }
 .pickup-lead {
-  color: rgba(245, 236, 221, .8);
+  color: #5b351d;
   font-size: .92rem;
   line-height: 1.5;
 }
-#pickup { margin-block-start: 1.35rem; position: relative; }
+#pickup { margin-block-start: 1.25rem; position: relative; }
 #pickup-fields {
   display: grid;
-  gap: 1.05rem;
+  gap: .95rem;
   min-inline-size: 0;
   border: 0;
   margin: 0;
   padding: 0;
 }
-.field { display: grid; gap: .45rem; }
-.field label { font-size: .92rem; color: #f5ecdd; }
+.field { display: grid; gap: .42rem; }
+.field label {
+  font-size: .9rem;
+  font-weight: 600;
+  color: #4a2815;
+}
 .field input {
   inline-size: 100%;
   min-inline-size: 0;
-  min-block-size: 2.95rem;
-  border: 1px solid rgba(245, 236, 221, .36);
+  min-block-size: 3rem;
+  border: 1px solid rgba(116, 68, 22, .38);
   border-radius: .46rem;
-  padding: .55rem .85rem;
-  background: rgba(245, 236, 221, .08);
-  color: var(--ivory);
-  font-size: 1rem;
-  transition: border-color .18s ease, background-color .18s ease;
+  padding: .55rem .9rem;
+  background: rgba(255, 250, 238, .78);
+  color: #2c170d;
+  font-size: 1.04rem;
+  letter-spacing: .06em;
+  box-shadow: inset 0 1px 4px rgba(96, 56, 18, .12);
+  transition: border-color .18s ease, background-color .18s ease, box-shadow .18s ease;
+}
+.field input::placeholder {
+  color: rgba(96, 58, 28, .48);
+  letter-spacing: .03em;
 }
 .field input:hover,
 .field input:focus {
-  border-color: rgba(255, 212, 145, .82);
-  background: rgba(245, 236, 221, .13);
+  border-color: #7c2d1d;
+  background: rgba(255, 253, 246, .95);
+  box-shadow: 0 0 0 3px rgba(132, 56, 41, .16);
 }
 .pickup-button {
   display: flex;
@@ -464,26 +447,27 @@ h1 {
   justify-content: space-between;
   gap: 1.5rem;
   inline-size: 100%;
-  min-block-size: 3.35rem;
-  margin-block-start: .45rem;
-  padding: .6rem 1.4rem;
-  border: 1px solid #fff2dc;
+  min-block-size: 3.2rem;
+  margin-block-start: .25rem;
+  padding: .6rem 1.35rem;
+  border: 1px solid #6b2016;
   border-radius: .5rem;
-  font: 400 1.25rem/1.2 var(--serif);
-  background: var(--ivory);
-  color: var(--night);
-  box-shadow: 0 6px 20px rgba(4, 9, 16, .4);
-  transition: background .2s, transform .2s var(--ease);
+  font: 500 1.18rem/1.2 var(--serif);
+  background: linear-gradient(180deg, #963224 0%, #752218 100%);
+  color: #fff2d6;
+  box-shadow: 0 6px 18px rgba(72, 22, 12, .32);
+  transition: filter .2s, transform .2s var(--ease);
 }
-.pickup-button:hover { background: #fff6e6; }
+.pickup-button:hover { filter: brightness(1.08); }
 .pickup-button:active { transform: translateY(1px); }
 .pickup-button:disabled { opacity: .65; cursor: default; }
 .pickup-button span { font: 1.15em/1 var(--sans); }
 .notice {
-  color: #ffdeb5;
+  color: #7b2217;
   font-size: .88rem;
+  font-weight: 500;
   line-height: 1.45;
-  margin-block-start: .7rem;
+  margin-block-start: .65rem;
 }
 .notice:empty { margin: 0; }
 

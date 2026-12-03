@@ -71,8 +71,8 @@ def encrypt_blob(enc_key: bytes, mac_key: bytes, plaintext: bytes) -> bytes:
     return iv + ciphertext + mac
 
 
-def derive_slot_keys(norm_name: str, norm_code: str, salt: bytes) -> tuple[str, bytes, bytes]:
-    secret_input = f"{norm_name}\0{norm_code}".encode("utf-8")
+def derive_slot_keys(norm_code: str, salt: bytes) -> tuple[str, bytes, bytes]:
+    secret_input = norm_code.encode("utf-8")
     dk = hashlib.pbkdf2_hmac("sha256", secret_input, salt, PBKDF2_ITERATIONS, dklen=96)
     tag = hashlib.sha256(dk[:32]).hexdigest()[:32]
     return tag, dk[32:64], dk[64:96]
@@ -255,23 +255,21 @@ def main() -> int:
             ensure_ascii=False,
         ).encode("utf-8")
 
-        for alias in names:
-            norm_name = normalize_name(alias)
-            tag, slot_enc_key, slot_mac_key = derive_slot_keys(norm_name, norm_code, salt)
-            if tag in seen_tags:
-                print(
-                    f"Error: duplicate (name, code) combination detected for '{alias}' in [{item_id}].",
-                    file=sys.stderr,
-                )
-                return 1
-            seen_tags.add(tag)
-            encrypted_slot = encrypt_blob(slot_enc_key, slot_mac_key, slot_payload)
-            slots.append(
-                {
-                    "tag": tag,
-                    "payload": base64.b64encode(encrypted_slot).decode("ascii"),
-                }
+        tag, slot_enc_key, slot_mac_key = derive_slot_keys(norm_code, salt)
+        if tag in seen_tags:
+            print(
+                f"Error: duplicate secret code detected in [{item_id}]. Each letter must have a unique code.",
+                file=sys.stderr,
             )
+            return 1
+        seen_tags.add(tag)
+        encrypted_slot = encrypt_blob(slot_enc_key, slot_mac_key, slot_payload)
+        slots.append(
+            {
+                "tag": tag,
+                "payload": base64.b64encode(encrypted_slot).decode("ascii"),
+            }
+        )
 
         published_count += 1
 
