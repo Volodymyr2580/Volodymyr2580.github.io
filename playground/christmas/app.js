@@ -38,6 +38,7 @@
   const letterVideo = pick('letter-video');
   const quill = pick('quill-pen');
   const skipBtn = pick('skip-writing');
+  const scrollHint = pick('scroll-hint');
   const replayBtn = pick('replay-writing');
   const postboxHotspot = pick('postbox-hotspot');
   const pickupDialog = pick('pickup-dialog');
@@ -509,9 +510,20 @@
 
   const markUserScroll = () => {
     if (isWriting) userScrolledLetter = true;
+    updateScrollHint();
   };
+  function updateScrollHint() {
+    if (!scrollHint) return;
+    if (letterWrap.hidden || isWriting) {
+      scrollHint.hidden = true;
+      return;
+    }
+    const remaining = letter.scrollHeight - letter.clientHeight - letter.scrollTop;
+    scrollHint.hidden = remaining < 36;
+  }
   letter.addEventListener('wheel', markUserScroll, { passive: true });
   letter.addEventListener('touchstart', markUserScroll, { passive: true });
+  letter.addEventListener('scroll', updateScrollHint, { passive: true });
 
   function finishWritingImmediately() {
     stopWriting();
@@ -523,6 +535,7 @@
     skipBtn.hidden = true;
     replayBtn.hidden = false;
     revealVideoAttachment();
+    requestAnimationFrame(updateScrollHint);
   }
 
   function moveQuillToChar(el, stepIndex) {
@@ -554,13 +567,13 @@
     );
   }
 
-  function charDelay(item) {
-    if (item.pauseAfter) return item.pauseAfter;
+  function charDelay(item, speedScale) {
+    if (item.pauseAfter) return Math.max(45, item.pauseAfter / speedScale);
     const ch = item.ch;
-    if (ch === ' ') return 13;
-    if (',;，、；：'.includes(ch)) return 120;
-    if ('.!?。！？…'.includes(ch)) return 185;
-    return isCjk(ch) ? 46 : 22;
+    if (ch === ' ') return Math.max(4, 13 / speedScale);
+    if (',;，、；：'.includes(ch)) return Math.max(30, 120 / speedScale);
+    if ('.!?。！？…'.includes(ch)) return Math.max(45, 185 / speedScale);
+    return Math.max(5, (isCjk(ch) ? 46 : 22) / speedScale);
   }
 
   function startQuillWriting(initialDelay = 140) {
@@ -575,10 +588,15 @@
       return;
     }
 
+    // Adapt writing speed for long letters so even 3000+ chars finish in ~16-20s
+    const speedScale = Math.min(5.2, Math.max(1, writeChars.length / 520));
+    const maxStepsPerFrame = speedScale > 2.5 ? 6 : 3;
+
     isWriting = true;
     userScrolledLetter = false;
     skipBtn.hidden = false;
     replayBtn.hidden = true;
+    if (scrollHint) scrollHint.hidden = true;
     if (letterVideoWrap) {
       letterVideoWrap.classList.remove('is-visible');
       letterVideoWrap.hidden = true;
@@ -599,12 +617,12 @@
       }
 
       let stepsThisFrame = 0;
-      while (writeIndex < writeChars.length && now >= nextTime && stepsThisFrame < 3) {
+      while (writeIndex < writeChars.length && now >= nextTime && stepsThisFrame < maxStepsPerFrame) {
         const current = writeChars[writeIndex];
         current.el.classList.add('is-written');
         const pos = moveQuillToChar(current.el, writeIndex);
         if (pos) lastPos = pos;
-        nextTime += charDelay(current);
+        nextTime += charDelay(current, speedScale);
         writeIndex += 1;
         stepsThisFrame += 1;
       }
@@ -615,6 +633,7 @@
         skipBtn.hidden = true;
         replayBtn.hidden = false;
         revealVideoAttachment();
+        requestAnimationFrame(updateScrollHint);
         if (lastPos) {
           quill.classList.add('is-lifting');
           quill.style.transform = `translate3d(${(lastPos.x + 18).toFixed(1)}px, ${(lastPos.y - 20).toFixed(1)}px, 0) rotate(14deg)`;

@@ -31,7 +31,8 @@ LETTERS_DIR = PRIVATE_DIR / "letters"
 CONFIG_FILE = PRIVATE_DIR / "config.json"
 VAULT_DIR = ROOT / "playground" / "christmas" / "vault"
 
-PBKDF2_ITERATIONS = 120_000
+PBKDF2_ITERATIONS = 600_000
+LETTER_PAD_BLOCK = 4096
 MAX_RECOMMENDED_VIDEO_MB = 25
 
 
@@ -176,6 +177,11 @@ def main() -> int:
         if not is_public and (not norm_code or norm_code.startswith("TODO")):
             skipped.append(f"{item_id} (code still placeholder)")
             continue
+        if not is_public and (len(norm_code) < 8 or norm_code.isdigit()):
+            print(
+                f"Warning [{item_id}]: secret code is short or numeric-only; "
+                "use at least 10 random letters+digits to resist offline guessing."
+            )
 
         names = [n for n in item["names"] if normalize_name(n)]  # type: ignore[arg-type]
         if not is_public and not names:
@@ -257,6 +263,10 @@ def main() -> int:
         l_enc = secrets.token_bytes(32)
         l_mac = secrets.token_bytes(32)
         letter_bytes = json.dumps(letter_payload, ensure_ascii=False).encode("utf-8")
+        # Pad JSON with trailing spaces to a 4KB boundary to obscure exact letter length
+        pad_len = (LETTER_PAD_BLOCK - (len(letter_bytes) % LETTER_PAD_BLOCK)) % LETTER_PAD_BLOCK
+        if pad_len:
+            letter_bytes += b" " * pad_len
         encrypted_letter = encrypt_blob(l_enc, l_mac, letter_bytes)
         l_filename = f"l_{secrets.token_hex(8)}.lbin"
         (VAULT_DIR / l_filename).write_bytes(encrypted_letter)
