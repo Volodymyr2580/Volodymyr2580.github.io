@@ -8,8 +8,8 @@
   <title>Volodymyr's Christmas Gift · Playground</title>
   <link rel="icon" href="postmark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600&family=Dancing+Script:wght@600;700&family=Ma+Shan+Zheng&display=swap" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="style.css?v=20261203c">
-  <script defer src="app.js?v=20261203c"></script>
+  <link rel="stylesheet" href="style.css?v=20261204a">
+  <script defer src="app.js?v=20261204a"></script>
 </head>
 <body>
   <main class="scene">
@@ -67,20 +67,25 @@
       <form method="dialog" class="close-form">
         <button class="close-button pickup-close" type="submit" aria-label="Close code prompt">×</button>
       </form>
-      <p class="eyebrow pickup-eyebrow">Wax Seal Passcode</p>
-      <h2 id="pickup-dialog-title" class="pickup-title">Unlock Your Letter</h2>
-      <p class="pickup-lead">Enter your secret code to break the seal.</p>
+      <p class="eyebrow pickup-eyebrow">Christmas Post Office</p>
+      <h2 id="pickup-dialog-title" class="pickup-title">Open Your Letter</h2>
+      <p class="pickup-lead">Have a personal code? Enter it below, or open the letter written for every visitor.</p>
       <form id="pickup">
         <fieldset id="pickup-fields" disabled>
           <legend class="sr-only">Enter your secret code</legend>
           <div class="field">
             <label for="pickup-code">Secret code</label>
-            <input id="pickup-code" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="80" placeholder="e.g. SNOW-2026" required>
+            <input id="pickup-code" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="80" placeholder="Enter your code" required>
           </div>
-          <button class="pickup-button" type="submit">Break the seal <span aria-hidden="true">→</span></button>
+          <button class="pickup-button" type="submit">Unlock private letter <span aria-hidden="true">→</span></button>
         </fieldset>
         <p id="pickup-status" class="notice" role="status"></p>
       </form>
+      <div class="pickup-divider" aria-hidden="true"><span>or</span></div>
+      <button id="open-public-letter" class="public-letter-button" type="button">
+        <span>No code? Read the open Christmas letter</span>
+        <span aria-hidden="true">→</span>
+      </button>
     </div>
   </dialog>
 

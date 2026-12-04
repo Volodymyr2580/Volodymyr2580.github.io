@@ -470,6 +470,45 @@ h1 {
   margin-block-start: .65rem;
 }
 .notice:empty { margin: 0; }
+.pickup-divider {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  margin: 1.05rem 0 .85rem;
+  color: rgba(91, 53, 29, .68);
+  font: italic 500 .84rem/1 var(--serif);
+}
+.pickup-divider::before,
+.pickup-divider::after {
+  content: "";
+  flex: 1;
+  block-size: 1px;
+  background: rgba(116, 68, 22, .24);
+}
+.public-letter-button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  inline-size: 100%;
+  min-block-size: 2.85rem;
+  padding: .55rem 1.05rem;
+  border: 1px solid rgba(116, 68, 22, .38);
+  border-radius: .5rem;
+  background: rgba(255, 249, 234, .56);
+  color: #4b2416;
+  font: 500 .95rem/1.3 var(--serif);
+  text-align: left;
+  transition: background-color .18s ease, border-color .18s ease, transform .18s var(--ease);
+}
+.public-letter-button:hover {
+  background: rgba(255, 252, 244, .88);
+  border-color: #7c2d1d;
+  color: #2c170d;
+}
+.public-letter-button:active {
+  transform: translateY(1px);
+}
 
 #mail {
   position: fixed;

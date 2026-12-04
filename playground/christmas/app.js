@@ -43,6 +43,7 @@
   const pickupDialog = pick('pickup-dialog');
   const pickupForm = pick('pickup');
   const pickupFields = pick('pickup-fields');
+  const openPublicBtn = pick('open-public-letter');
   const code = pick('pickup-code');
   const status = pick('pickup-status');
   const bgm = pick('bgm');
@@ -61,6 +62,7 @@
   let videoDecryptGeneration = 0;
   let userScrolledLetter = false;
   let vaultIndexCache = null;
+  let publicLetterCache = null;
 
   // Background music playlist (Anson Seabra - 2-track loop)
   const bgmTracks = [
@@ -160,6 +162,18 @@
     if (!res.ok) throw new Error('Failed to load vault index.');
     vaultIndexCache = await res.json();
     return vaultIndexCache;
+  }
+
+  async function loadPublicLetter() {
+    if (publicLetterCache) return publicLetterCache;
+    try {
+      const res = await fetch('vault/public-letter.json', { cache: 'no-store' });
+      if (res.ok) {
+        publicLetterCache = await res.json();
+        return publicLetterCache;
+      }
+    } catch {}
+    return demo;
   }
 
   async function unlockVaultLetter(rawCode) {
@@ -704,6 +718,19 @@
   });
 
   code.addEventListener('input', () => { status.textContent = ''; });
+
+  if (openPublicBtn) {
+    openPublicBtn.addEventListener('click', async () => {
+      openPublicBtn.disabled = true;
+      status.textContent = '';
+      try {
+        const publicLetter = await loadPublicLetter();
+        unsealAndShowLetter(publicLetter);
+      } finally {
+        openPublicBtn.disabled = false;
+      }
+    });
+  }
 
   envelope.addEventListener('click', () => {
     if (isOpening) return;

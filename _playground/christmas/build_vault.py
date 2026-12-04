@@ -114,10 +114,13 @@ def parse_markdown_letter(path: Path) -> dict[str, object]:
 
     enabled_str = meta.get("enabled", "false").lower()
     enabled = enabled_str in {"true", "yes", "1", "on"}
+    public_str = meta.get("public", "false").lower()
+    is_public = public_str in {"true", "yes", "1", "on"}
 
     return {
         "id": path.stem,
         "enabled": enabled,
+        "public": is_public,
         "names": parse_names(meta.get("names", "")),
         "code": meta.get("code", ""),
         "envelopeRecipient": meta.get("envelope_recipient", ""),
@@ -156,24 +159,26 @@ def main() -> int:
     seen_tags: set[str] = set()
     encrypted_videos: dict[Path, dict[str, str]] = {}
     published_count = 0
+    public_published = False
     skipped: list[str] = []
     warned_missing_default_video = False
 
     for md_path in md_files:
         item = parse_markdown_letter(md_path)
         item_id = str(item["id"])
+        is_public = bool(item["public"])
 
         if not item["enabled"]:
             skipped.append(f"{item_id} (enabled=false)")
             continue
 
         norm_code = normalize_code(str(item["code"]))
-        if not norm_code or norm_code.startswith("TODO"):
+        if not is_public and (not norm_code or norm_code.startswith("TODO")):
             skipped.append(f"{item_id} (code still placeholder)")
             continue
 
         names = [n for n in item["names"] if normalize_name(n)]  # type: ignore[arg-type]
-        if not names:
+        if not is_public and not names:
             skipped.append(f"{item_id} (no valid names)")
             continue
 
@@ -230,15 +235,24 @@ def main() -> int:
                         "caption": final_caption,
                     }
 
+        fallback_name = names[0] if names else "Friend"
         letter_payload: dict[str, object] = {
-            "envelopeRecipient": item["envelopeRecipient"] or f"To: {names[0]}",
-            "greeting": item["greeting"] or f"Dear {names[0]},",
+            "envelopeRecipient": item["envelopeRecipient"] or f"To: {fallback_name}",
+            "greeting": item["greeting"] or f"Dear {fallback_name},",
             "paragraphs": paragraphs,
             "signaturePrefix": item["signaturePrefix"],
             "signatureName": item["signatureName"] or "文哲",
             "date": item["date"] or "2026 年圣诞",
             "video": video_entry,
         }
+
+        if is_public:
+            (VAULT_DIR / "public-letter.json").write_text(
+                json.dumps(letter_payload, ensure_ascii=False, indent=2),
+                encoding="utf-8",
+            )
+            public_published = True
+            continue
 
         l_enc = secrets.token_bytes(32)
         l_mac = secrets.token_bytes(32)
@@ -288,8 +302,9 @@ def main() -> int:
     )
 
     print(
-        f"Vault built at {VAULT_DIR}: {published_count} letter(s) published "
-        f"({len(slots)} alias slot(s), {len(encrypted_videos)} unique video(s))."
+        f"Vault built at {VAULT_DIR}: {published_count} private letter(s) published "
+        f"({len(slots)} code slot(s), {len(encrypted_videos)} unique video(s)), "
+        f"public letter={'yes' if public_published else 'no'}."
     )
     if skipped:
         print("Skipped drafts:")
