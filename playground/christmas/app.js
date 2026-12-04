@@ -37,6 +37,7 @@
   const letterVideoFrame = pick('letter-video-frame');
   const letterVideo = pick('letter-video');
   const quill = pick('quill-pen');
+  const fontCycleBtn = pick('cycle-font');
   const skipBtn = pick('skip-writing');
   const scrollHint = pick('scroll-hint');
   const replayBtn = pick('replay-writing');
@@ -769,6 +770,23 @@
   replayBtn.addEventListener('click', () => {
     startQuillWriting(140);
   });
+
+  const letterFonts = [
+    { id: 'cursive', label: 'Aa · Cursive ↻' },
+    { id: 'handwriting', label: 'Aa · Handwriting ↻' },
+    { id: 'serif', label: 'Aa · Times Italic ↻' },
+  ];
+  let currentFontIndex = 0;
+
+  if (fontCycleBtn) {
+    fontCycleBtn.addEventListener('click', () => {
+      currentFontIndex = (currentFontIndex + 1) % letterFonts.length;
+      const mode = letterFonts[currentFontIndex];
+      letter.dataset.font = mode.id;
+      fontCycleBtn.textContent = mode.label;
+      requestAnimationFrame(updateScrollHint);
+    });
+  }
 
   mail.addEventListener('close', () => {
     delivery?.cancel();

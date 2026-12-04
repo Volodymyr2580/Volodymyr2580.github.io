@@ -7,7 +7,9 @@
   --wax: #843829;
   --ink: #2c1d18;
   --serif: Georgia, "Times New Roman", "Songti SC", "Noto Serif SC", serif;
-  --hand: "Caveat", "Bradley Hand", "Segoe Print", "Ma Shan Zheng", "Kaiti SC", "STKaiti", "KaiTi", Georgia, cursive;
+  --hand: "Dancing Script", "Snell Roundhand", "Bradley Hand", "Ma Shan Zheng", "Kaiti SC", "STKaiti", "KaiTi", Georgia, cursive;
+  --hand-casual: "Caveat", "Bradley Hand", "Segoe Print", "Ma Shan Zheng", "Kaiti SC", "STKaiti", "KaiTi", Georgia, cursive;
+  --hand-times: "Times New Roman", Times, Georgia, "Ma Shan Zheng", "Kaiti SC", "STKaiti", "KaiTi", serif;
   --script: "Dancing Script", "Snell Roundhand", "Bradley Hand", "Ma Shan Zheng", "Kaiti SC", "STKaiti", "KaiTi", Georgia, cursive;
   --sans: system-ui, sans-serif;
   --ease: cubic-bezier(.2, .68, .22, 1);
@@ -840,7 +842,7 @@ h1 {
   padding-block-start: clamp(2.9rem, 6.5vw, 3.35rem);
   background: transparent;
   color: var(--ink);
-  font: 500 clamp(1.22rem, 2.2vw, 1.38rem)/1.72 var(--hand);
+  font: 500 clamp(1.28rem, 2.3vw, 1.44rem)/1.78 var(--hand);
   letter-spacing: .012em;
   text-shadow: 0 0 .45px rgba(44, 29, 24, .28);
 }
@@ -857,6 +859,41 @@ h1 {
 }
 .letter::-webkit-scrollbar-thumb:hover {
   background: rgba(110, 56, 26, .48);
+}
+.letter[data-font="handwriting"] {
+  font-family: var(--hand-casual);
+  font-size: clamp(1.24rem, 2.25vw, 1.4rem);
+  line-height: 1.72;
+  font-style: normal;
+}
+.letter[data-font="serif"] {
+  font-family: var(--hand-times);
+  font-size: clamp(1.06rem, 1.9vw, 1.18rem);
+  line-height: 1.78;
+  font-style: italic;
+}
+.letter-header-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: .38rem;
+}
+.font-cycle-btn {
+  padding: .14rem .55rem;
+  border: 1px solid rgba(110, 43, 31, .34);
+  border-radius: 999px;
+  background: rgba(255, 246, 224, .42);
+  color: #6f2d20;
+  font: italic 500 .78rem/1.35 var(--serif);
+  font-style: italic;
+  letter-spacing: .02em;
+  text-shadow: none;
+  transition: background-color .18s ease, border-color .18s ease, color .18s ease;
+}
+.font-cycle-btn:hover {
+  background: rgba(111, 45, 32, .14);
+  border-color: rgba(110, 43, 31, .68);
+  color: #361d16;
 }
 .quill-pen {
   position: absolute;
