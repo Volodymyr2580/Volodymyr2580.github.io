@@ -1030,6 +1030,18 @@ h1 {
   font: 700 1.42em/1.15 var(--script);
   color: #6e2b1f;
 }
+.letter-footnote {
+  margin: 1.1rem 0 0;
+  color: rgba(94, 80, 68, .72);
+  font: 400 .84rem/1.55 var(--serif);
+  letter-spacing: .01em;
+  text-shadow: none;
+  opacity: 0;
+  transition: opacity .45s ease;
+}
+.letter-footnote.is-visible {
+  opacity: 1;
+}
 .letter-video {
   margin: 1.6rem 0 0;
   padding-block-start: 1.25rem;

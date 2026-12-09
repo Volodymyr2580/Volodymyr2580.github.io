@@ -30,6 +30,7 @@
   const greeting = pick('letter-greeting');
   const letterBody = pick('letter-body');
   const letterSignature = pick('letter-signature');
+  const letterFootnote = pick('letter-footnote');
   const letterDate = pick('letter-date');
   const letterVideoWrap = pick('letter-video-wrap');
   const letterVideoCaption = pick('letter-video-caption');
@@ -403,7 +404,22 @@
     letterDate.replaceChildren();
     appendCharSpans(letterDate, letterData.date || 'Christmas 2026', chars);
 
+    if (letterFootnote) {
+      const noteText = (letterData.footnote || '').trim();
+      letterFootnote.textContent = noteText;
+      letterFootnote.classList.remove('is-visible');
+      letterFootnote.hidden = true;
+    }
+
     return chars;
+  }
+
+  function revealFootnote() {
+    if (!letterFootnote || !letterFootnote.textContent) return;
+    letterFootnote.hidden = false;
+    requestAnimationFrame(() => {
+      letterFootnote.classList.add('is-visible');
+    });
   }
 
   function revokeActiveVideoUrl() {
@@ -535,6 +551,7 @@
     quill.classList.remove('is-writing', 'is-lifting');
     skipBtn.hidden = true;
     replayBtn.hidden = false;
+    revealFootnote();
     revealVideoAttachment();
     requestAnimationFrame(updateScrollHint);
   }
@@ -598,6 +615,10 @@
     skipBtn.hidden = false;
     replayBtn.hidden = true;
     if (scrollHint) scrollHint.hidden = true;
+    if (letterFootnote) {
+      letterFootnote.classList.remove('is-visible');
+      letterFootnote.hidden = true;
+    }
     if (letterVideoWrap) {
       letterVideoWrap.classList.remove('is-visible');
       letterVideoWrap.hidden = true;
@@ -633,6 +654,7 @@
         writeRaf = 0;
         skipBtn.hidden = true;
         replayBtn.hidden = false;
+        revealFootnote();
         revealVideoAttachment();
         requestAnimationFrame(updateScrollHint);
         if (lastPos) {

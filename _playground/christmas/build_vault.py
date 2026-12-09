@@ -130,6 +130,7 @@ def parse_markdown_letter(path: Path) -> dict[str, object]:
         "signaturePrefix": meta.get("signature_prefix", ""),
         "signatureName": meta.get("signature_name", ""),
         "date": meta.get("date", ""),
+        "footnote": meta.get("footnote", ""),
         "video": meta.get("video", "default"),
         "videoCaption": meta.get("video_caption", ""),
     }
@@ -249,6 +250,7 @@ def main() -> int:
             "signaturePrefix": item["signaturePrefix"],
             "signatureName": item["signatureName"] or "文哲",
             "date": item["date"] or "2026 年圣诞",
+            "footnote": str(item.get("footnote", "")).strip(),
             "video": video_entry,
         }
 
