@@ -794,8 +794,8 @@
   });
 
   const letterFonts = [
-    { id: 'handwriting', label: 'Aa · Handwriting ↻' },
     { id: 'cursive', label: 'Aa · Cursive ↻' },
+    { id: 'handwriting', label: 'Aa · Handwriting ↻' },
     { id: 'serif', label: 'Aa · Times Italic ↻' },
   ];
   let currentFontIndex = 0;
