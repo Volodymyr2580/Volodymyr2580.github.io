@@ -54,6 +54,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
 
+{% if page.home_profile %}
+<meta property="og:type" content="profile">
+<meta property="og:image" content="{{ '/images/' | append: site.owner.avatar | absolute_url }}">
+<meta property="og:image:alt" content="{{ site.owner.name | escape }}">
+{% else %}
 <!-- Google Webfonts -->
 <link href='https://fonts.googleapis.com/css?family=PT+Sans+Narrow:400,700|PT+Serif:400,700,400italic' rel='stylesheet' type='text/css'>
 
@@ -96,6 +101,7 @@ window.MathJax = {
 };
 </script>
 <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+{% endif %}
 
 <!-- Favicon -->
 <link rel="icon" type="image/jpeg" href="{{ '/images/favorite-avatar.jpg' | relative_url }}">
