@@ -356,20 +356,37 @@ h1 {
   position: fixed;
   inset: 0;
   margin: auto;
-  inline-size: min(21rem, calc(100% - 2rem));
+  inline-size: min(20.25rem, calc(100% - 2rem));
   max-block-size: calc(100vh - 1rem);
   max-block-size: calc(100dvh - 1rem);
-  padding: .75rem;
+  padding: 1rem;
   border: 0;
   background: transparent;
   color: white;
   text-align: center;
 }
 .pickup-dialog::backdrop {
-  background: #06101f99;
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
+  background:
+    radial-gradient(circle at 13% 24%, #ffe5b8cd 1px, #ffdd9826 2px, transparent 6px),
+    radial-gradient(circle at 79% 12%, #ffe5b8cd .8px, #ffdd9826 1.8px, transparent 5px),
+    radial-gradient(circle at 88% 72%, #ffe5b8c2 1px, #ffdd9826 2px, transparent 6px),
+    radial-gradient(circle at 32% 82%, #ffe5b8c2 .7px, #ffdd981a 1.8px, transparent 5px),
+    radial-gradient(circle at 18% 83%, #e9f4ff70 .8px, transparent 1.7px) 0 0 / 313px 347px,
+    radial-gradient(circle at 87% 79%, #e9f4ff85 .6px, transparent 1.5px) 0 0 / 247px 191px,
+    radial-gradient(circle at 62% 26%, #e9f4ff66 .5px, transparent 1.2px) 0 0 / 191px 237px,
+    radial-gradient(ellipse at 50% 110%, #29466b99, transparent 60%),
+    radial-gradient(ellipse at 50% 42%, #243e5a80, #061225f5 75%),
+    #031227ca;
+  -webkit-backdrop-filter: blur(30px);
+  backdrop-filter: blur(30px);
   animation: dusk .32s var(--ease) both;
+}
+.pickup-post {
+  display: block;
+  margin: 0 auto 1.25rem;
+  inline-size: 95%;
+  block-size: auto;
+  filter: drop-shadow(0 8px 10px #040c1f70);
 }
 .pickup-dialog .close-form {
   position: fixed;
@@ -380,10 +397,13 @@ h1 {
   block-size: 3rem;
   background: transparent;
   border: 0;
+  color: #fff0d5;
+  font-weight: 300;
 }
 #pickup-fields {
   display: grid;
-  gap: .9rem;
+  justify-items: center;
+  gap: 1.2rem;
   min-inline-size: 0;
   margin: 0;
   padding: 0;
@@ -392,28 +412,64 @@ h1 {
 #pickup-code, .pickup-button {
   inline-size: 100%;
   min-inline-size: 0;
-  min-block-size: 3.25rem;
+  min-block-size: 3.125rem;
   padding: .8rem 1rem;
   border: 0;
-  border-radius: .8rem;
-  box-shadow: 0 3px 10px #01081529;
+  border-radius: .65rem;
+  box-shadow: 0 6px 20px #01081538;
   text-align: center;
 }
 #pickup-code {
   color-scheme: light;
+  appearance: none;
   color: var(--ink);
   background: white;
-  font-size: 1.0625rem;
+  caret-color: #90212a;
+  font-size: 1rem;
+  letter-spacing: .09em;
+  border: 1px solid #c8a877;
 }
+#pickup-code:focus {
+  outline: 1px solid #ffdb9f;
+  outline-offset: 3px;
+  box-shadow: 0 0 24px #ffd38c21, 0 6px 20px #01081538;
+}
+#pickup-code[aria-invalid="true"] { outline-color: #ff9386; }
 #pickup-code:placeholder-shown { text-align: start; }
-#pickup-code::placeholder { color: #999da5; opacity: 1; text-align: center; }
-.pickup-button {
-  color: white;
-  background: #bd2430;
-  font: 600 1.125rem/1.25 var(--sans);
+#pickup-code::placeholder {
+  font: italic 1.19rem var(--serif);
+  letter-spacing: .035em;
+  color: #868993;
+  opacity: 1;
+  text-align: center;
 }
-.pickup-button:hover { background: #cd2835; }
-.pickup-button:active { background: #a51b27; }
+.pickup-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.25rem;
+  inline-size: min(11.5rem, 86%);
+  padding: .55rem 1rem .65rem;
+  border-radius: 2rem;
+  border: 1px solid #e6a369;
+  outline: 1px solid #ffc68c80;
+  outline-offset: -5px;
+  color: #fff9ed;
+  background: linear-gradient(#c4393e, #991925);
+  font: 1.35rem/1.2 var(--serif);
+  letter-spacing: .045em;
+  transition: transform .18s var(--ease), filter .18s var(--ease);
+}
+.pickup-button::before, .pickup-button::after {
+  content: "";
+  inline-size: .54rem;
+  block-size: .68rem;
+  background: #ffdc9d;
+  clip-path: polygon(50% 0, 64% 37%, 100% 50%, 64% 63%, 50% 100%, 36% 63%, 0 50%, 36% 37%);
+}
+.pickup-button:focus-visible { outline: 2px solid var(--gold); outline-offset: 4px; }
+.pickup-button:hover { filter: brightness(1.12); }
+.pickup-button:active { transform: scale(.97); }
 .pickup-button:disabled { opacity: .8; cursor: progress; }
 .notice {
   color: #fff3df;
@@ -424,7 +480,14 @@ h1 {
 }
 .notice:empty { margin: 0; }
 @media (max-aspect-ratio: 1/1) {
-  .pickup-dialog { inset-block-end: 16vh; inset-block-end: 16svh; }
+  .pickup-dialog { inset-block-end: 14vh; inset-block-end: 14svh; }
+}
+@media (max-height: 32rem) {
+  .pickup-post { inline-size: 68%; margin-block-end: .6rem; }
+  #pickup-fields { gap: .8rem; }
+}
+@media (max-height: 19rem) {
+  .pickup-post { display: none; }
 }
 .tree-link {
   display: inline-flex;

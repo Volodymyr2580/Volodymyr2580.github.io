@@ -182,19 +182,23 @@ window.mountChristmasChapters = function (frame, video, chapters, getClip, strea
 
   const canStream = item => streams && item.mimeType === 'video/mp4' && item.vaultFile;
 
+  function warm(i) {
+    const controller = new AbortController();
+    const item = chapters[i];
+    const pending = (canStream(item)
+      ? streams.prepare(item, controller.signal, 'low')
+      : Promise.resolve(getClip(item, controller.signal, report(controller)))).catch(() => null);
+    upcoming = { index: i, request: controller, pending };
+  }
+
   // For automatic playback, only warm the beginning of the next question.
   function queueNext() {
     if (!canAdvance() || loading || upcoming || video.paused ||
         !Number.isFinite(video.duration) || video.duration - video.currentTime > 15) return;
-    // Give this chapter both download slots until the last fragment is ready.
+    // Let this chapter finish buffering first.
     const ranges = video.buffered;
     if (streaming && (!ranges.length || ranges.end(ranges.length - 1) < video.duration - .1)) return;
-    const controller = new AbortController();
-    const item = chapters[active + 1];
-    const pending = (canStream(item)
-      ? streams.prepare(item, controller.signal, 'low')
-      : Promise.resolve(getClip(item, controller.signal, report(controller)))).catch(() => null);
-    upcoming = { index: active + 1, request: controller, pending };
+    warm(active + 1);
   }
 
   function release() {
@@ -236,7 +240,11 @@ window.mountChristmasChapters = function (frame, video, chapters, getClip, strea
     message(streaming ? '正在缓冲…' : '正在准备视频…');
     if (i > 0) video.removeAttribute('poster');
     if (streaming) {
-      const prepared = cached?.pending || streams.prepare(item, signal).catch(() => null);
+      const prepared = (async () => {
+        const head = await cached?.pending;
+        if (head || signal.aborted) return head;
+        return streams.prepare(item, signal);
+      })().catch(() => null);
       const fallback = bytes => {
         if (!signal.aborted) select(i, !video.paused || (play && loading), { bytes, time: video.currentTime });
       };
@@ -320,11 +328,11 @@ window.mountChristmasChapters = function (frame, video, chapters, getClip, strea
   video.addEventListener('webkitbeginfullscreen', positionText, events);
   video.addEventListener('webkitendfullscreen', positionText, events);
   positionText();
-  if (canStream(chapters[0]) && !navigator.connection?.saveData) {
-    streams.warmIndex(chapters[0], lifetime.signal);
-  }
-  // The attachment starts hidden while the letter is being written. Native
-  // lazy loading alone cannot defer fetch() of encrypted bytes.
+  // While reading, prepare just the intro's first keyframe group. Reuse the
+  // in-flight request at the player; closing or choosing another topic aborts it.
+  if (canStream(chapters[0]) && !navigator.connection?.saveData) warm(0);
+  // Defer mounting the decoder (or downloading an entire legacy chapter)
+  // until the attachment approaches the viewport.
   if (window.IntersectionObserver && getClip) {
     nearby = new IntersectionObserver(entries => {
       if (started || !entries.some(entry => entry.isIntersecting)) return;

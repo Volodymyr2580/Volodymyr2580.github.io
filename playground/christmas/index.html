@@ -8,10 +8,10 @@
   <title>Volodymyr's Christmas Gift · Playground</title>
   <link rel="icon" href="postmark.svg" type="image/svg+xml">
   <meta name="referrer" content="no-referrer">
-  <link rel="stylesheet" href="style.css?v=20261214d">
+  <link rel="stylesheet" href="style.css?v=20261214g">
   <link rel="stylesheet" href="chapters.css?v=20261214e">
-  <script async fetchpriority="low" src="stream.js?v=20261214f"></script>
-  <script defer src="chapters.js?v=20261214f"></script>
+  <script defer src="stream.js?v=20261214g"></script>
+  <script defer src="chapters.js?v=20261214g"></script>
   <script defer src="try/letter.js?v=20261214c"></script>
   <script defer src="app.js?v=20261214e"></script>
 </head>
@@ -69,6 +69,42 @@
 
   <dialog id="pickup-dialog" class="pickup-dialog" aria-label="Open letter">
     <form id="pickup" method="dialog" aria-label="Open letter">
+      <svg class="pickup-post" aria-hidden="true" viewBox="0 0 300 120" width="300" height="120">
+        <defs>
+          <linearGradient id="paper-face" x2=".24" y2="1">
+            <stop stop-color="#fff9e7"/><stop offset="1" stop-color="#e5be85"/>
+          </linearGradient>
+          <g id="fir-sprig" stroke-linecap="round">
+            <path d="M0 0Q21 -4 47 2" fill="none" stroke="#b29859" stroke-width="1.5"/>
+            <path d="M0 0Q1 -4 13 -3Q5 1 0 0M6 -9Q14 -8 20 -2Q11 -2 6 -9M14 -14Q22 -13 28 -1Q18 -6 14 -14M24 -15Q31 -12 35 0Q27 -5 24 -15M34 -14Q43 -9 44 1Q37 -3 34 -14" fill="#739d84"/>
+            <path d="M4 6Q6 1 17 -2Q12 5 4 6M11 11Q14 4 26 -2Q20 9 11 11M24 13Q26 6 34 -1Q32 10 24 13M32 15Q34 7 44 1Q42 10 32 15" fill="#407569"/>
+          </g>
+          <g id="fir-bough">
+            <use href="#fir-sprig" transform="translate(23 80) rotate(-9) scale(1.4)"/>
+            <use href="#fir-sprig" transform="translate(44 35) rotate(35) scale(1.32)"/>
+            <use href="#fir-sprig" transform="translate(52 100) rotate(-28)"/>
+            <g fill="#be3634" stroke="#7b2626" stroke-width=".7">
+              <circle cx="74" cy="60" r="5"/><circle cx="66" cy="67" r="4.5"/><circle cx="77" cy="70" r="5.5"/>
+            </g>
+            <path fill="none" stroke="#ffd69a" stroke-linecap="round" stroke-width="1.8" d="M72 59l1 -1M64 66l1 -1M75 68l1 -1"/>
+            <g fill="#ffdfa0">
+              <path d="M27 40q1 9 7 10q-6 1 -7 10q-1 -9 -7 -10q6 -1 7 -10M76 19l1.5 5L82 26l-4.5 1.5L76 33l-1.5 -5.5L70 26l4.5 -2Z"/>
+              <circle cx="49" cy="21" r="1.4"/><circle cx="14" cy="70" r="1.6"/><circle cx="38" cy="97" r="1.1"/>
+            </g>
+          </g>
+        </defs>
+        <use href="#fir-bough"/>
+        <use href="#fir-bough" transform="translate(300 0) scale(-1 1)"/>
+        <g transform="rotate(-6 150 60)" stroke-linejoin="round">
+          <rect x="87" y="19" width="126" height="83" rx="4" fill="url(#paper-face)" stroke="#e5b67a"/>
+          <path d="M88 100l56 -39q6 -4 12 0l56 39" fill="url(#paper-face)" stroke="#c49a64"/>
+          <path d="M88 22l56 44q6 5 12 0l56 -44" fill="#fff0cd" stroke="#ba8b51"/>
+          <path d="M96 23l54 42l54 -42M92 80v17h116V80" stroke="#cc9e60" fill="none"/>
+          <circle cx="150" cy="68" r="15" fill="#9e2430" stroke="#751724" stroke-width="2"/>
+          <circle cx="150" cy="67" r="12" fill="#b4242e" stroke="#dc7755"/>
+          <path d="M150 58v18m-8 -13.5l16 9m-16 0l16 -9M147 61l3 2l3 -2m-6 12l3 -2l3 2" fill="none" stroke="#ffdd9d" stroke-linecap="round" stroke-width="1.55"/>
+        </g>
+      </svg>
       <fieldset id="pickup-fields" disabled>
         <legend class="sr-only">Letter</legend>
         <label class="sr-only" for="pickup-code">Password</label>
