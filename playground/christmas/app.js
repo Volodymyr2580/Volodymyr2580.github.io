@@ -51,9 +51,9 @@
   let attempt = 0;
   const trialMode = new URLSearchParams(location.search).has('trial');
   if (trialMode) {
-    document.querySelector('.pickup-lead').textContent = '这是一封试寄的信。请输入这张邀请函的专属口令。';
-    document.querySelector('label[for="pickup-code"]').textContent = '取信口令';
-    code.placeholder = '输入口令，不区分大小写';
+    // Trial passphrases may need a Chinese keyboard on mobile.
+    code.type = 'text';
+    code.autocomplete = 'off';
     document.querySelector('.tree-link').href = 'invite/' + location.search + location.hash;
   }
 
@@ -809,7 +809,7 @@
     }
     const id = ++attempt;
     pickupFields.disabled = true;
-    status.textContent = '正在核对密钥…';
+    status.textContent = '正在打开…';
     try {
       // A trial must never fall through to an actual letter, even on a wrong password.
       let unlocked;
@@ -825,23 +825,32 @@
       }
       if (id !== attempt || !pickupDialog.open || !mail.open) return;
       if (!unlocked) {
-        status.textContent = trialMode ? '这句口令不对，再试一次吧。' : '密钥不匹配，请检查是否复制完整。';
+        code.setAttribute('aria-invalid', 'true');
+        status.textContent = '密码不对，请再试一次。';
         return;
       }
       unsealAndShowLetter(unlocked);
     } catch {
       if (id === attempt) status.textContent = '暂时无法取信，请检查网络后再试。';
     } finally {
-      if (id === attempt) pickupFields.disabled = false;
+      if (id === attempt) {
+        pickupFields.disabled = false;
+        if (pickupDialog.open) code.focus({ preventScroll: true });
+      }
     }
   });
 
-  code.addEventListener('input', () => { status.textContent = ''; });
+  function clearPickupStatus() {
+    status.textContent = '';
+    code.removeAttribute('aria-invalid');
+  }
+
+  code.addEventListener('input', clearPickupStatus);
 
   function requestKey() {
     if (isOpening || pickupDialog.open) return;
     delivery?.cancel();
-    status.textContent = '';
+    clearPickupStatus();
     code.value = '';
     pickupDialog.showModal();
     code.focus({ preventScroll: true });

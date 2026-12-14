@@ -250,7 +250,8 @@ def build(vault: Path) -> int:
             continue
 
         norm_code = normalize_code(issued.get(item_id, ""))
-        if len(norm_code) < 10 or norm_code.isdigit() or norm_code.startswith("TODO"):
+        minimum_length = 9 if is_public else 10
+        if len(norm_code) < minimum_length or norm_code.isdigit() or norm_code.startswith("TODO"):
             raise ValueError("Missing or weak letter key. Check keys.json or run with --issue-keys.")
         if is_public and public_published:
             raise ValueError("Only one shared letter may be enabled.")

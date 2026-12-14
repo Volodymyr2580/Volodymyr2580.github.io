@@ -8,11 +8,11 @@
   <title>Volodymyr's Christmas Gift · Playground</title>
   <link rel="icon" href="postmark.svg" type="image/svg+xml">
   <meta name="referrer" content="no-referrer">
-  <link rel="stylesheet" href="style.css?v=20261214a">
+  <link rel="stylesheet" href="style.css?v=20261214d">
   <link rel="stylesheet" href="chapters.css?v=20261214b">
   <script defer src="chapters.js?v=20261214b"></script>
   <script defer src="try/letter.js?v=20261214c"></script>
-  <script defer src="app.js?v=20261214c"></script>
+  <script defer src="app.js?v=20261214d"></script>
 </head>
 <body>
   <main class="scene">
@@ -66,26 +66,19 @@
     </button>
   </main>
 
-  <dialog lang="zh-CN" id="pickup-dialog" class="pickup-dialog" aria-labelledby="pickup-dialog-title">
-    <div class="pickup-card">
-      <form method="dialog" class="close-form">
-        <button class="close-button pickup-close" type="submit" aria-label="关闭输入框">×</button>
-      </form>
-      <p class="eyebrow pickup-eyebrow">Christmas Post Office</p>
-      <h2 id="pickup-dialog-title" class="pickup-title">拆开圣诞信</h2>
-      <p class="pickup-lead">输入收到的密钥，就能读信、看年末访谈。</p>
-      <form id="pickup">
-        <fieldset id="pickup-fields" disabled>
-          <legend class="sr-only">输入取信密钥</legend>
-          <div class="field">
-            <label for="pickup-code">取信密钥</label>
-            <input id="pickup-code" type="text" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" maxlength="80" placeholder="粘贴密钥，不区分大小写" enterkeyhint="go" aria-describedby="pickup-status" required>
-          </div>
-          <button class="pickup-button" type="submit">打开我的信 <span aria-hidden="true">→</span></button>
-        </fieldset>
-        <p id="pickup-status" class="notice" role="status"></p>
-      </form>
-    </div>
+  <dialog id="pickup-dialog" class="pickup-dialog" aria-label="Open letter">
+    <form id="pickup" method="dialog" aria-label="Open letter">
+      <fieldset id="pickup-fields" disabled>
+        <legend class="sr-only">Letter</legend>
+        <label class="sr-only" for="pickup-code">Password</label>
+        <input id="pickup-code" type="password" autocomplete="current-password" autocorrect="off" autocapitalize="none" spellcheck="false" maxlength="80" placeholder="enter password" enterkeyhint="go" aria-describedby="pickup-status" required autofocus>
+        <button class="pickup-button" type="submit">Open</button>
+      </fieldset>
+      <p id="pickup-status" lang="zh-CN" class="notice" role="status"></p>
+    </form>
+    <form method="dialog" class="close-form">
+      <button class="close-button" type="submit" aria-label="Close">×</button>
+    </form>
   </dialog>
 
   <dialog id="mail" aria-labelledby="mail-title">
