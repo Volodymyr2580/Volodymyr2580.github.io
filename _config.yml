@@ -74,6 +74,6 @@ giscus:
   lang: "zh-CN"
 
 include: [".htaccess", "blogs/.assets"]
-exclude: ["lib", "config.rb", "Capfile", "config", "log", "Rakefile", "Rakefile.rb", "tmp", "less", "minimal-mistakes.sublime-project", "minimal-mistakes.sublime-workspace", "AGENTS.md", "design-previews", "diary.md", "diary"]
+exclude: ["lib", "config.rb", "Capfile", "config", "log", "Rakefile", "Rakefile.rb", "tmp", "less", "minimal-mistakes.sublime-project", "minimal-mistakes.sublime-workspace", "AGENTS.md", "design-previews", "diary.md", "diary", "private-christmas"]
 
 # Latest update in 2023/12/10 by Hanlin Cai.

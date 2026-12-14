@@ -17,8 +17,10 @@ ORIGIN = "https://volodymyr2580.github.io"
 MARKER = "assets/pages-revision.txt"
 OUTPUT = ROOT / "_public"
 # Keep this subtree fixed until a separate review of the letters and media.
-CHRISTMAS_TREE = "dbb14c5773dc74061d064d60113ddf87488f0d58"
+CHRISTMAS_TREE = "180d08439f36a6fc1d0938be07574c4a230717c4"
 FOLDERS = {"assets", "blogs", "images", "notes", "playground", "research"}
+VAULT = "playground/christmas/vault/"
+CLIP = re.compile(r"playground/christmas/vault/v_[0-9a-f]{16}\.vbin")
 EXTENSIONS = set(".css .js .html .png .jpg .jpeg .gif .webp .svg .woff .woff2 .ttf "
                  ".eot .pdf .mp4 .m4a .txt .json .lbin".split())
 
@@ -43,7 +45,14 @@ def inventory(sha):
             continue
         if len(path.parts) > 1 and path.parts[0] not in FOLDERS:
             continue
-        if path.suffix == ".md":
+        if source.startswith(VAULT) and not (
+            source == VAULT + "index.json" or CLIP.fullmatch(source)
+            or re.fullmatch(r"l_[0-9a-f]{16}\.lbin", source[len(VAULT):])
+        ):
+            raise ValueError("Unexpected file in the Christmas vault.")
+        if CLIP.fullmatch(source):
+            dest = source
+        elif path.suffix == ".md":
             if path.name in ("AGENTS.md", "README.md", "diary.md"):
                 continue
             raw = git("cat-file", "blob", oid).decode("utf-8-sig").replace("\r\n", "\n")
@@ -111,7 +120,9 @@ def revision(sha, attempts=1):
 
 def public_file(dest, oid, sha, built):
     """Require public availability. Read large static assets from the exact Git blob."""
-    download = oid is None or dest.endswith(".html") or dest.startswith("playground/christmas/")
+    # Large encrypted chapters use the same verified Git blob path as PDFs.
+    download = (oid is None or dest.endswith(".html") or
+                (dest.startswith("playground/christmas/") and not CLIP.fullmatch(dest)))
     for attempt in range(4):
         try:
             with request(dest, sha, attempt, download) as res:

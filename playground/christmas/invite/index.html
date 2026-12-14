@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#050e25">
+  <meta name="referrer" content="no-referrer">
+  <title>一封写给你的圣诞信 · Merry Christmas</title>
+  <meta name="description" content="点亮这棵圣诞树，拆开文哲寄给你的信。">
+  <meta property="og:title" content="一封写给你的圣诞信">
+  <meta property="og:description" content="圣诞快乐，见字如面。">
+  <meta property="og:image" content="https://volodymyr.cn/playground/christmas/invite/cover.jpg">
+  <link rel="icon" href="../postmark.svg" type="image/svg+xml">
+  <link rel="preload" href="great-vibes.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="invite.css">
+  <script defer src="tree.js"></script>
+  <script defer src="invite.js"></script>
+</head>
+<body>
+  <main class="invitation">
+    <canvas id="winter" aria-hidden="true"></canvas>
+    <header>
+      <p class="date" lang="en"><span>December</span> <span aria-hidden="true">✦</span> <span>2026</span></p>
+      <h1 lang="en">Merry <span>Christmas</span></h1>
+    </header>
+    <div class="delivery">
+      <p class="greeting">有一封圣诞信，想交到你手里。</p>
+      <a class="open" href="../#open">
+        <svg viewBox="0 0 32 24" width="26" height="20" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true">
+          <rect x="1.5" y="2" width="29" height="20" rx="2"/>
+          <path d="m2 3 14 11L30 3M2 21l10-10m18 10L20 11"/>
+          <circle cx="16" cy="13" r="3.4" fill="#9b3025" stroke="#9b3025"/>
+        </svg>
+        <span>拆开圣诞信</span>
+      </a>
+      <p class="signature" lang="en">From Wenzhe</p>
+    </div>
+    <button id="motion" aria-label="暂停动画" type="button" hidden>
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
+        <path class="pause" d="M7 5h3v14H7zm7 0h3v14h-3z"/><path class="play" d="M7 4l12 8-12 8z"/>
+      </svg>
+    </button>
+  </main>
+</body>
+</html>

@@ -7,9 +7,11 @@
   <meta name="description" content="A little Christmas letter, written for you.">
   <title>Volodymyr's Christmas Gift · Playground</title>
   <link rel="icon" href="postmark.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600&family=Dancing+Script:wght@500;600;700&family=Ma+Shan+Zheng&display=swap" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="style.css?v=20261209b">
-  <script defer src="app.js?v=20261209b"></script>
+  <meta name="referrer" content="no-referrer">
+  <link rel="stylesheet" href="style.css?v=20261214a">
+  <link rel="stylesheet" href="chapters.css?v=20261213">
+  <script defer src="chapters.js?v=20261214a"></script>
+  <script defer src="app.js?v=20261214a"></script>
 </head>
 <body>
   <main class="scene">
@@ -32,12 +34,13 @@
         <time datetime="2026-12">December 2026</time>
       </div>
     </header>
-    <audio id="bgm" src="audio/once-upon-a-christmas-eve.m4a" preload="metadata"></audio>
+    <audio id="bgm" src="audio/once-upon-a-christmas-eve.m4a" preload="none"></audio>
 
     <section class="hero" aria-labelledby="title">
       <p class="eyebrow christmas-wish">Merry Christmas~</p>
       <h1 id="title">Volodymyr's<br>Christmas Gift</h1>
       <p class="subtitle">A little Christmas letter, written for you.</p>
+      <a class="tree-link" lang="zh-CN" href="invite/"><span aria-hidden="true">✦</span> 看圣诞树</a>
       <noscript><p class="notice">Turn on JavaScript to pick up your letter.</p></noscript>
     </section>
 
@@ -62,30 +65,25 @@
     </button>
   </main>
 
-  <dialog id="pickup-dialog" class="pickup-dialog" aria-labelledby="pickup-dialog-title">
+  <dialog lang="zh-CN" id="pickup-dialog" class="pickup-dialog" aria-labelledby="pickup-dialog-title">
     <div class="pickup-card">
       <form method="dialog" class="close-form">
-        <button class="close-button pickup-close" type="submit" aria-label="Close code prompt">×</button>
+        <button class="close-button pickup-close" type="submit" aria-label="关闭输入框">×</button>
       </form>
       <p class="eyebrow pickup-eyebrow">Christmas Post Office</p>
-      <h2 id="pickup-dialog-title" class="pickup-title">Open Your Letter</h2>
-      <p class="pickup-lead">Have a personal code? Enter it below, or open the letter written for every visitor.</p>
+      <h2 id="pickup-dialog-title" class="pickup-title">拆开圣诞信</h2>
+      <p class="pickup-lead">输入收到的密钥，就能读信、看年末访谈。</p>
       <form id="pickup">
         <fieldset id="pickup-fields" disabled>
-          <legend class="sr-only">Enter your secret code</legend>
+          <legend class="sr-only">输入取信密钥</legend>
           <div class="field">
-            <label for="pickup-code">Secret code</label>
-            <input id="pickup-code" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="80" placeholder="Enter your code" required>
+            <label for="pickup-code">取信密钥</label>
+            <input id="pickup-code" type="text" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" maxlength="80" placeholder="粘贴密钥，不区分大小写" enterkeyhint="go" aria-describedby="pickup-status" required>
           </div>
-          <button class="pickup-button" type="submit">Unlock private letter <span aria-hidden="true">→</span></button>
+          <button class="pickup-button" type="submit">打开我的信 <span aria-hidden="true">→</span></button>
         </fieldset>
         <p id="pickup-status" class="notice" role="status"></p>
       </form>
-      <div class="pickup-divider" aria-hidden="true"><span>or</span></div>
-      <button id="open-public-letter" class="public-letter-button" type="button">
-        <span>No code? Read the open Christmas letter</span>
-        <span aria-hidden="true">→</span>
-      </button>
     </div>
   </dialog>
 
@@ -290,10 +288,15 @@
       <p id="letter-signature" class="signature">Warm wishes,<br><em>Wenzhe</em></p>
       <p id="letter-footnote" class="letter-footnote" hidden></p>
       <figure id="letter-video-wrap" class="letter-video" hidden>
+        <div class="letter-video-divider" aria-hidden="true">
+          <span class="divider-line"></span>
+          <span class="divider-mark">✦ P.S. · 随信附赠 ✦</span>
+          <span class="divider-line"></span>
+        </div>
         <figcaption id="letter-video-caption" class="letter-video-caption"></figcaption>
         <p id="letter-video-status" class="letter-video-status" hidden></p>
         <div id="letter-video-frame" class="letter-video-frame" hidden>
-          <video id="letter-video" controls playsinline preload="metadata"></video>
+          <video id="letter-video" controls playsinline webkit-playsinline x5-playsinline preload="metadata"></video>
         </div>
       </figure>
       <footer class="letter-footer">

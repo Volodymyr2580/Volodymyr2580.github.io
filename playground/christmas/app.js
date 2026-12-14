@@ -1,23 +1,6 @@
 (() => {
   'use strict';
 
-  // Public demo only. Real letters live encrypted in vault/ and are built from private-christmas/.
-  const demo = {
-    recipient: 'Alex',
-    code: 'SNOW-2026',
-    envelopeRecipient: 'To: Alex',
-    greeting: 'Dear Alex,',
-    paragraphs: [
-      'If this letter found you, the little post office is doing its job.',
-      'I hope this Christmas gives you a quiet moment to catch your breath, something warm to drink, and a good reason to look forward to the new year.',
-      'Thank you for stopping by. Merry Christmas!',
-    ],
-    signaturePrefix: 'Warm wishes,',
-    signatureName: 'Wenzhe',
-    date: 'Christmas 2026',
-    video: null,
-  };
-
   const pick = (id) => document.getElementById(id);
   const scene = document.querySelector('.scene');
   const artwork = pick('post-office');
@@ -46,7 +29,6 @@
   const pickupDialog = pick('pickup-dialog');
   const pickupForm = pick('pickup');
   const pickupFields = pick('pickup-fields');
-  const openPublicBtn = pick('open-public-letter');
   const code = pick('pickup-code');
   const status = pick('pickup-status');
   const bgm = pick('bgm');
@@ -61,11 +43,12 @@
   let writeIndex = 0;
   let isWriting = false;
   let currentVideo = null;
+  let chapterPlayer = null;
   let activeVideoObjectUrl = null;
   let videoDecryptGeneration = 0;
   let userScrolledLetter = false;
   let vaultIndexCache = null;
-  let publicLetterCache = null;
+  let attempt = 0;
 
   // Background music playlist (Anson Seabra - 2-track loop)
   const bgmTracks = [
@@ -79,7 +62,7 @@
   let bgmPausedForVideo = false;
 
   function normalizeCode(value) {
-    return (value || '').trim().normalize('NFKC').toUpperCase().replace(/\s+/g, '');
+    return (value || '').trim().normalize('NFKC').toUpperCase().replace(/[\s-]+/g, '');
   }
 
   function b64ToBytes(b64) {
@@ -133,8 +116,8 @@
     }
     const iv = encryptedBytes.slice(0, 16);
     const macOffset = encryptedBytes.length - 32;
-    const dataToVerify = encryptedBytes.slice(0, macOffset);
-    const ciphertext = encryptedBytes.slice(16, macOffset);
+    const dataToVerify = encryptedBytes.subarray(0, macOffset);
+    const ciphertext = encryptedBytes.subarray(16, macOffset);
     const mac = encryptedBytes.slice(macOffset);
 
     const macKey = await subtle.importKey(
@@ -161,28 +144,15 @@
   async function loadVaultIndex() {
     if (vaultIndexCache) return vaultIndexCache;
     const res = await fetch('vault/index.json', { cache: 'no-store' });
-    if (res.status === 404) return null;
     if (!res.ok) throw new Error('Failed to load vault index.');
     vaultIndexCache = await res.json();
     return vaultIndexCache;
   }
 
-  async function loadPublicLetter() {
-    if (publicLetterCache) return publicLetterCache;
-    try {
-      const res = await fetch('vault/public-letter.json', { cache: 'no-store' });
-      if (res.ok) {
-        publicLetterCache = await res.json();
-        return publicLetterCache;
-      }
-    } catch {}
-    return demo;
-  }
-
   async function unlockVaultLetter(rawCode) {
     const index = await loadVaultIndex();
     if (!index || !Array.isArray(index.slots) || !index.slots.length) {
-      return null;
+      throw new Error('Invalid vault index');
     }
     const normCode = normalizeCode(rawCode);
     const { tag, encKey, macKey } = await deriveSlotKeys(
@@ -222,7 +192,7 @@
     const start = performance.now();
     bgm.volume = from;
     function step(now) {
-      const progress = Math.min(1, (now - start) / durationMs);
+      const progress = Math.max(0, Math.min(1, (now - start) / durationMs));
       bgm.volume = from + (to - from) * progress;
       if (progress < 1) {
         bgmFadeRaf = requestAnimationFrame(step);
@@ -235,8 +205,9 @@
   }
 
   function startBgm() {
-    if (!bgm || userPausedBgm) return;
+    if (!bgm || userPausedBgm || bgmPausedForVideo) return;
     if (!bgm.paused) {
+      fadeBgmVolume(bgm.volume, TARGET_BGM_VOLUME, 320);
       syncBgmUi(true);
       return;
     }
@@ -244,6 +215,7 @@
     const promise = bgm.play();
     if (promise && typeof promise.then === 'function') {
       promise.then(() => {
+        if (bgmPausedForVideo || userPausedBgm) return;
         syncBgmUi(true);
         fadeBgmVolume(0, TARGET_BGM_VOLUME, 1400);
       }).catch(() => {
@@ -284,7 +256,6 @@
       }
     });
 
-    startBgm();
     const unlockBgm = () => {
       if (!userPausedBgm && bgm.paused) startBgm();
     };
@@ -429,10 +400,23 @@
     }
   }
 
+  async function loadVideoClip(clip, signal) {
+    const res = await fetch(clip.vaultFile, { cache: 'no-store', signal });
+    if (!res.ok) throw new Error('Video download failed');
+    const key = b64ToBytes(clip.keyB64);
+    const data = await decryptBlob(
+      key.slice(0, 32), key.slice(32, 64), new Uint8Array(await res.arrayBuffer())
+    );
+    return new Blob([data], { type: clip.mimeType || 'video/mp4' });
+  }
+
   function prepareVideoAttachment(videoConfig) {
+    chapterPlayer?.destroy();
+    chapterPlayer = null;
     videoDecryptGeneration += 1;
     const gen = videoDecryptGeneration;
-    currentVideo = videoConfig && (videoConfig.vaultFile || videoConfig.src) ? videoConfig : null;
+    currentVideo = videoConfig?.chapters?.length || videoConfig?.vaultFile || videoConfig?.src
+      ? videoConfig : null;
 
     if (!letterVideoWrap || !letterVideo) return;
     letterVideo.pause();
@@ -446,7 +430,17 @@
     letterVideoFrame.hidden = true;
 
     if (!currentVideo) return;
-    letterVideoCaption.textContent = currentVideo.caption || '';
+    letterVideoCaption.textContent = currentVideo.chapters?.length
+      ? '2026 Summary'
+      : (currentVideo.caption || '');
+
+    if (currentVideo.chapters?.length) {
+      letterVideoFrame.hidden = false;
+      chapterPlayer = window.mountChristmasChapters(
+        letterVideoFrame, letterVideo, currentVideo.chapters, loadVideoClip
+      );
+      return;
+    }
 
     if (currentVideo.src) {
       letterVideo.src = currentVideo.src;
@@ -461,16 +455,8 @@
       letterVideoStatus.hidden = false;
       (async () => {
         try {
-          const res = await fetch(currentVideo.vaultFile, { cache: 'no-store' });
-          if (!res.ok) throw new Error('Video download failed');
-          const combinedKey = b64ToBytes(currentVideo.keyB64);
-          const decryptedBytes = await decryptBlob(
-            combinedKey.slice(0, 32),
-            combinedKey.slice(32, 64),
-            new Uint8Array(await res.arrayBuffer())
-          );
+          const blob = await loadVideoClip(currentVideo);
           if (gen !== videoDecryptGeneration) return;
-          const blob = new Blob([decryptedBytes], { type: currentVideo.mimeType || 'video/mp4' });
           activeVideoObjectUrl = URL.createObjectURL(blob);
           letterVideo.src = activeVideoObjectUrl;
           letterVideoStatus.hidden = true;
@@ -495,6 +481,9 @@
   }
 
   function resetVideoAttachment() {
+    chapterPlayer?.destroy();
+    chapterPlayer = null;
+    currentVideo = null;
     videoDecryptGeneration += 1;
     if (letterVideo) {
       letterVideo.pause();
@@ -516,6 +505,7 @@
       }
     });
     const resumeBgmAfterVideo = () => {
+      if (!letterVideo.paused || chapterPlayer?.continuing) return;
       if (bgmPausedForVideo) {
         bgmPausedForVideo = false;
         if (!userPausedBgm) startBgm();
@@ -536,7 +526,9 @@
       return;
     }
     const remaining = letter.scrollHeight - letter.clientHeight - letter.scrollTop;
-    scrollHint.hidden = remaining < 36;
+    const atChapters = chapterPlayer && !letterVideoWrap.hidden &&
+      letterVideoWrap.getBoundingClientRect().top < letter.getBoundingClientRect().bottom - 60;
+    scrollHint.hidden = remaining < 36 || atChapters;
   }
   letter.addEventListener('wheel', markUserScroll, { passive: true });
   letter.addEventListener('touchstart', markUserScroll, { passive: true });
@@ -697,7 +689,7 @@
     if (pickupDialog && pickupDialog.open) {
       pickupDialog.close();
     }
-    pick('envelope-recipient').textContent = letterData.envelopeRecipient || ('To: ' + demo.recipient);
+    pick('envelope-recipient').textContent = letterData.envelopeRecipient || 'For You';
     writeChars = prepareLetterContent(letterData);
     prepareVideoAttachment(letterData.video);
 
@@ -726,6 +718,11 @@
   }
 
   if (pickupDialog) {
+    pickupDialog.addEventListener('close', () => {
+      attempt += 1;
+      code.value = '';
+      pickupFields.disabled = false;
+    });
     pickupDialog.addEventListener('click', (event) => {
       if (event.target === pickupDialog) {
         pickupDialog.close();
@@ -735,61 +732,48 @@
 
   pickupForm.addEventListener('submit', async (event) => {
     event.preventDefault();
-    const rawCode = code.value;
-    const normCode = normalizeCode(rawCode);
-
-    if (normCode === normalizeCode(demo.code)) {
-      unsealAndShowLetter(demo);
+    if (pickupFields.disabled || !pickupDialog.open) return;
+    if (!window.crypto?.subtle) {
+      status.textContent = '请在手机浏览器中用 HTTPS 打开邀请链接。';
       return;
     }
-
+    const id = ++attempt;
     pickupFields.disabled = true;
-    status.textContent = 'Checking your code…';
+    status.textContent = '正在核对密钥…';
     try {
-      const unlocked = await unlockVaultLetter(rawCode);
+      const unlocked = await unlockVaultLetter(code.value);
+      if (id !== attempt || !pickupDialog.open || !mail.open) return;
       if (!unlocked) {
-        status.textContent = 'That code doesn’t match any letter. Please check and try again.';
+        status.textContent = '密钥不匹配，请检查是否复制完整。';
         return;
       }
       unsealAndShowLetter(unlocked);
     } catch {
-      status.textContent = 'We couldn’t open the seal right now. Please try again.';
+      if (id === attempt) status.textContent = '暂时无法取信，请检查网络后再试。';
     } finally {
-      pickupFields.disabled = false;
+      if (id === attempt) pickupFields.disabled = false;
     }
   });
 
   code.addEventListener('input', () => { status.textContent = ''; });
 
-  if (openPublicBtn) {
-    openPublicBtn.addEventListener('click', async () => {
-      openPublicBtn.disabled = true;
-      status.textContent = '';
-      try {
-        const publicLetter = await loadPublicLetter();
-        unsealAndShowLetter(publicLetter);
-      } finally {
-        openPublicBtn.disabled = false;
-      }
-    });
-  }
-
-  envelope.addEventListener('click', () => {
-    if (isOpening) return;
+  function requestKey() {
+    if (isOpening || pickupDialog.open) return;
     delivery?.cancel();
     status.textContent = '';
     code.value = '';
-    if (pickupDialog) {
-      pickupDialog.showModal();
-      code.focus({ preventScroll: true });
-    }
-  });
+    pickupDialog.showModal();
+    code.focus({ preventScroll: true });
+  }
+
+  envelope.addEventListener('click', requestKey);
 
   skipBtn.addEventListener('click', () => {
     finishWritingImmediately();
   });
 
   replayBtn.addEventListener('click', () => {
+    letterVideo?.pause();
     startQuillWriting(140);
   });
 
@@ -813,10 +797,16 @@
   mail.addEventListener('close', () => {
     delivery?.cancel();
     delivery = undefined;
+    if (pickupDialog.open) pickupDialog.close();
+    attempt += 1;
+    code.value = '';
     clearOpenTimers();
     stopWriting();
     resetVideoAttachment();
     quill.classList.remove('is-writing', 'is-lifting');
+    writeChars = [];
+    for (const el of [greeting, letterBody, letterSignature, letterDate, letterFootnote, letterVideoCaption,
+                     pick('envelope-recipient')]) el.replaceChildren();
     pick('waiting-letter').hidden = false;
     if (postboxHotspot) postboxHotspot.hidden = false;
   });
@@ -890,8 +880,23 @@
     syncSnow();
   }
 
-  motion.addEventListener('change', syncSnow);
+  if (motion.addEventListener) motion.addEventListener('change', syncSnow);
+  else motion.addListener(syncSnow);
   document.addEventListener('visibilitychange', syncSnow);
-  new ResizeObserver(layout).observe(scene);
+  if (window.ResizeObserver) new ResizeObserver(layout).observe(scene);
+  else window.addEventListener('resize', layout);
   layout();
+
+  // The invitation contains no credential. Start at the same seal as the postbox.
+  if (typeof mail.showModal !== 'function' || !window.crypto?.subtle) {
+    const note = document.createElement('p');
+    note.lang = 'zh-CN';
+    note.className = 'subtitle';
+    note.textContent = '当前环境不支持解密，请用手机系统浏览器打开 HTTPS 邀请链接。';
+    document.querySelector('.hero').append(note);
+    postboxHotspot.disabled = true;
+  } else if (location.hash === '#open') {
+    openSealedEnvelope();
+    requestKey();
+  }
 })();

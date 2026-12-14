@@ -1,0 +1,125 @@
+.interview {
+  --red: #7c2f24;
+  --rule: #91523142;
+  --book: Georgia, "Songti SC", "STSong", serif;
+  container-type: inline-size;
+  color-scheme: light;
+  color: #32231c;
+  font: 400 14px/1.5 system-ui, sans-serif;
+  text-shadow: none;
+  letter-spacing: normal;
+}
+.interview [hidden] { display: none !important; }
+.interview p { margin: 0; }
+.interview button, .interview select { font: inherit; color: inherit; cursor: pointer; }
+.interview :focus-visible { outline: 2px solid var(--red); outline-offset: -2px; }
+.iv-screen { background: #201915; overflow: hidden; border-radius: 3px; }
+.interview video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: contain;
+}
+.interview video::cue { font-family: system-ui, sans-serif; background: rgba(15,12,10,.79); }
+.iv-subs {
+  background: #211d18;
+  color: #fffdf5;
+  text-align: center;
+  font: 500 15px/1.4 system-ui, sans-serif;
+  padding: .4rem .55rem;
+  min-height: 6.35em;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.iv-subs [lang=en] { font: 14px/1.32 var(--book); color: #f5dfbc; }
+.iv-status { color: var(--red); padding-block: .55em; }
+.iv-main { min-width: 0; }
+.iv-bar, .iv-step, .iv-bar label, .iv-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.iv-bar {
+  flex-wrap: wrap;
+  gap: .4rem;
+  border-bottom: 1px solid var(--rule);
+  padding-block: .55rem;
+  font-size: 13px;
+}
+.iv-step { gap: .45rem; }
+.iv-step button {
+  border-radius: 50%;
+  width: 34px;
+  height: 34px;
+  padding: 0 0 4px;
+  border: 1px solid var(--rule);
+  background: transparent;
+  color: var(--red);
+  font: 26px/1 var(--book);
+}
+.iv-step button:disabled { opacity: .34; cursor: default; }
+.iv-step button:enabled:hover { background: var(--red); color: #fff8ec; }
+.iv-count { font-variant-numeric: tabular-nums; min-width: 3.15em; text-align: center; }
+.iv-bar label { gap: .28rem; margin-inline-start: auto; cursor: pointer; min-height: 32px; }
+.iv-bar input { accent-color: var(--red); margin: 0; height: 16px; width: 16px; }
+.iv-bar select {
+  margin-inline-start: .45rem;
+  padding: .26rem .36rem;
+  min-height: 33px;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  background: #fffaf066;
+}
+.iv-question { padding: .8rem .25rem .95rem; font: 600 16px/1.55 var(--book); }
+.iv-question [lang=en] { margin-top: .25rem; color: #694835; font: italic 400 15px/1.35 var(--book); }
+.iv-heading {
+  font: 600 16px/1.6 var(--book);
+  padding: .6rem .45rem;
+  border-block: 1px solid var(--rule);
+  color: var(--red);
+}
+.iv-heading span { font: 400 13px/1.5 system-ui, sans-serif; color: #684936; }
+.iv-list {
+  max-height: min(35vh, 16rem);
+  overflow-y: auto;
+  position: relative;
+  scrollbar-color: #8e533860 transparent;
+  scrollbar-width: thin;
+}
+.iv-list button {
+  display: grid;
+  grid-template-columns: 2.1em minmax(0,1fr) 2.7em;
+  align-items: center;
+  width: 100%;
+  gap: .5em;
+  text-align: left;
+  background: transparent;
+  border: none;
+  padding: .65em .55em;
+  min-height: 44px;
+  border-bottom: 1px solid #8a52381f;
+}
+.iv-list button:hover { background: #a25b3312; }
+.iv-list button span:first-child { font: 600 13px/1.5 var(--book); color: var(--red); }
+.iv-list button span:last-child { text-align: right; color: #71503e; font-size: 12px; font-variant-numeric: tabular-nums; }
+.iv-list [aria-current=true] { background: #87332614; box-shadow: inset 3px 0 var(--red); font-weight: 600; color: var(--red); }
+@container (max-width: 330px) {
+  .iv-bar { font-size: 12px; gap: .25rem; }
+  .iv-step { gap: .16rem; }
+  .iv-step button { width: 29px; height: 29px; }
+  .iv-bar select { margin: 0; padding-inline: 2px; }
+  .iv-list button { font-size: 13px; padding-inline: .35em; }
+  .iv-subs { min-height: 7.4em; font-size: 14px; }
+}
+@container (min-width: 730px) {
+  .iv-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(270px, 28%); gap: 2.1rem; }
+  .iv-layout nav { display: flex; flex-direction: column; }
+  .iv-list { flex: 1 1 0; min-height: 0; max-height: none; }
+  .iv-heading { padding-block: .9rem; }
+  .iv-list button { min-height: 48px; }
+  .iv-bar { font-size: 14px; padding-block: .75rem; }
+  .iv-bar select { margin-inline-start: 1rem; }
+  .iv-question { font-size: 20px; padding: 1rem 0 0; min-height: 7.2em; }
+  .iv-question [lang=en] { font-size: 17px; }
+}

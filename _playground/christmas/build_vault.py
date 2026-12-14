@@ -4,8 +4,8 @@ Encrypt private Christmas Markdown letters (private-christmas/letters/*.md)
 and videos (private-christmas/videos/*) into playground/christmas/vault/
 using zero-dependency Python stdlib + macOS /usr/bin/openssl (AES-256-CTR + HMAC-SHA256).
 
-Identical video files (e.g. a shared piano video across letters) are encrypted ONCE
-and shared securely so the vault stays compact.
+All letters require a code, including the shared Christmas letter. The video
+and captions are available to every recipient, but the texts are independent.
 
 Usage:
   python3 _playground/christmas/build_vault.py
@@ -19,9 +19,9 @@ import hmac
 import json
 import re
 import secrets
-import shutil
 import subprocess
 import sys
+import tempfile
 import unicodedata
 from pathlib import Path
 
@@ -29,6 +29,8 @@ ROOT = Path(__file__).resolve().parents[2]
 PRIVATE_DIR = ROOT / "private-christmas"
 LETTERS_DIR = PRIVATE_DIR / "letters"
 CONFIG_FILE = PRIVATE_DIR / "config.json"
+KEYS_FILE = PRIVATE_DIR / "keys.json"
+VIDEO_CACHE = PRIVATE_DIR / ".clip-cache.json"
 VAULT_DIR = ROOT / "playground" / "christmas" / "vault"
 
 PBKDF2_ITERATIONS = 600_000
@@ -43,7 +45,7 @@ def normalize_name(value: str) -> str:
 
 def normalize_code(value: str) -> str:
     text = unicodedata.normalize("NFKC", value or "").strip().upper()
-    return "".join(text.split())
+    return "".join(text.split()).replace("-", "")
 
 
 def aes_ctr_xor(enc_key: bytes, iv: bytes, data: bytes) -> bytes:
@@ -136,7 +138,82 @@ def parse_markdown_letter(path: Path) -> dict[str, object]:
     }
 
 
-def main() -> int:
+def save_private(path: Path, data: dict) -> None:
+    # A partially-written key file must never replace the previous one.
+    with tempfile.NamedTemporaryFile(mode="w", dir=path.parent, encoding="utf-8", delete=False) as f:
+        json.dump(data, f, ensure_ascii=False, indent=2)
+        f.write("\n")
+    Path(f.name).replace(path)
+
+
+def issue_keys(use_existing: bool = False) -> None:
+    """Issue once per enabled letter. Rebuilding must never invalidate an invitation."""
+    issued = json.loads(KEYS_FILE.read_text(encoding="utf-8")) if KEYS_FILE.exists() else {}
+    for path in sorted(LETTERS_DIR.glob("*.md")):
+        item = parse_markdown_letter(path)
+        if not item["enabled"] or item["id"] in issued:
+            continue
+        previous = str(item["code"])
+        if use_existing and not item["public"] and previous and not previous.startswith("TODO"):
+            code = previous
+        else:
+            alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+            code = "-".join("".join(secrets.choice(alphabet) for _ in range(4)) for _ in range(4))
+        issued[item["id"]] = code
+    save_private(KEYS_FILE, issued)
+
+
+def package_video(path: Path, vault: Path, cache: dict, clips: dict) -> dict:
+    """Resolve a single video or a playlist relative to its private manifest."""
+    if path in cache:
+        return cache[path]
+    if not path.is_relative_to(PRIVATE_DIR.resolve()) or not path.is_file():
+        raise ValueError(f"Expected a file in {PRIVATE_DIR}: {path}")
+
+    if path.suffix.lower() == ".json":
+        items = json.loads(path.read_text(encoding="utf-8"))["chapters"]
+        if not items:
+            raise ValueError(f"Empty video playlist: {path}")
+        chapters = []
+        for item in items:
+            clip = (path.parent / item["src"]).resolve()
+            if clip.suffix.lower() not in {".mp4", ".webm"}:
+                raise ValueError(f"Invalid playlist clip: {clip}")
+            info = {k: item[k] for k in ("id", "title", "zh", "en", "duration", "cues")}
+            chapters.append({**info, **package_video(clip, vault, cache, clips)})
+        entry = {"chapters": chapters}
+    else:
+        size_mb = path.stat().st_size / (1024 * 1024)
+        if size_mb > MAX_RECOMMENDED_VIDEO_MB:
+            print(f"Large clip: {path.name} ({size_mb:.1f} MB).")
+        # Reuse only a byte-for-byte verified ciphertext from the last build.
+        # Changing a letter should not add another full movie to Git history.
+        plain = path.read_bytes()
+        digest = hashlib.sha256(plain).hexdigest()
+        old = clips.get(digest, {})
+        filename = old.get("filename", "")
+        if (re.fullmatch(r"v_[0-9a-f]{16}\.vbin", filename)
+                and (VAULT_DIR / filename).is_file()
+                and hashlib.sha256((VAULT_DIR / filename).read_bytes()).hexdigest() == old["sha256"]):
+            encrypted = (VAULT_DIR / filename).read_bytes()
+            key = old["key"]
+        else:
+            enc, mac = secrets.token_bytes(32), secrets.token_bytes(32)
+            filename = f"v_{secrets.token_hex(8)}.vbin"
+            encrypted = encrypt_blob(enc, mac, plain)
+            key = base64.b64encode(enc + mac).decode("ascii")
+            clips[digest] = {"filename": filename, "key": key, "sha256": hashlib.sha256(encrypted).hexdigest()}
+        (vault / filename).write_bytes(encrypted)
+        entry = {
+            "vaultFile": f"vault/{filename}",
+            "mimeType": "video/webm" if path.suffix.lower() == ".webm" else "video/mp4",
+            "keyB64": key,
+        }
+    cache[path] = entry
+    return entry
+
+
+def build(vault: Path) -> int:
     if not LETTERS_DIR.is_dir():
         print(f"Error: {LETTERS_DIR} not found.", file=sys.stderr)
         return 1
@@ -151,19 +228,17 @@ def main() -> int:
     if not md_files:
         print(f"Warning: no .md files found in {LETTERS_DIR}.")
 
-    # Recreate vault cleanly so removed or disabled drafts never stay published
-    if VAULT_DIR.exists():
-        shutil.rmtree(VAULT_DIR)
-    VAULT_DIR.mkdir(parents=True, exist_ok=True)
-
+    if not KEYS_FILE.exists():
+        raise ValueError("Run build_vault.py --issue-keys first. Keep a private backup of keys.json.")
+    issued = json.loads(KEYS_FILE.read_text(encoding="utf-8"))
+    clips = json.loads(VIDEO_CACHE.read_text()) if VIDEO_CACHE.is_file() else {}
     salt = secrets.token_bytes(16)
     slots: list[dict[str, str]] = []
     seen_tags: set[str] = set()
-    encrypted_videos: dict[Path, dict[str, str]] = {}
+    encrypted_videos: dict[Path, dict] = {}
     published_count = 0
     public_published = False
     skipped: list[str] = []
-    warned_missing_default_video = False
 
     for md_path in md_files:
         item = parse_markdown_letter(md_path)
@@ -174,25 +249,19 @@ def main() -> int:
             skipped.append(f"{item_id} (enabled=false)")
             continue
 
-        norm_code = normalize_code(str(item["code"]))
-        if not is_public and (not norm_code or norm_code.startswith("TODO")):
-            skipped.append(f"{item_id} (code still placeholder)")
-            continue
-        if not is_public and (len(norm_code) < 8 or norm_code.isdigit()):
-            print(
-                f"Warning [{item_id}]: secret code is short or numeric-only; "
-                "use at least 10 random letters+digits to resist offline guessing."
-            )
+        norm_code = normalize_code(issued.get(item_id, ""))
+        if len(norm_code) < 10 or norm_code.isdigit() or norm_code.startswith("TODO"):
+            raise ValueError("Missing or weak letter key. Check keys.json or run with --issue-keys.")
+        if is_public and public_published:
+            raise ValueError("Only one shared letter may be enabled.")
 
         names = [n for n in item["names"] if normalize_name(n)]  # type: ignore[arg-type]
         if not is_public and not names:
-            skipped.append(f"{item_id} (no valid names)")
-            continue
+            raise ValueError("Missing recipient on an enabled letter.")
 
         paragraphs = item["paragraphs"]
         if not paragraphs:
-            skipped.append(f"{item_id} (empty body)")
-            continue
+            raise ValueError("Empty enabled letter.")
 
         video_field = str(item["video"]).strip()
         video_caption = str(item["videoCaption"]).strip()
@@ -203,44 +272,13 @@ def main() -> int:
         if not is_no_video:
             resolved_src = default_video_src if is_default_video else video_field
             final_caption = video_caption or (default_video_caption if is_default_video else "")
-            if resolved_src:
-                video_path = (PRIVATE_DIR / resolved_src).resolve()
-                if not video_path.is_file():
-                    if is_default_video:
-                        if not warned_missing_default_video:
-                            print(
-                                f"Info: default video '{resolved_src}' not placed yet; "
-                                "encrypting text-only for now."
-                            )
-                            warned_missing_default_video = True
-                    else:
-                        print(f"Error [{item_id}]: custom video not found -> {video_path}", file=sys.stderr)
-                        return 1
-                else:
-                    if video_path not in encrypted_videos:
-                        size_mb = video_path.stat().st_size / (1024 * 1024)
-                        if size_mb > MAX_RECOMMENDED_VIDEO_MB:
-                            print(
-                                f"Warning [{item_id}]: {resolved_src} is {size_mb:.1f} MB "
-                                f"(recommended <= {MAX_RECOMMENDED_VIDEO_MB} MB for fast mobile playback)."
-                            )
-                        ext = video_path.suffix.lower()
-                        mime_type = "video/webm" if ext == ".webm" else "video/mp4"
-                        v_enc = secrets.token_bytes(32)
-                        v_mac = secrets.token_bytes(32)
-                        encrypted_video = encrypt_blob(v_enc, v_mac, video_path.read_bytes())
-                        v_filename = f"v_{secrets.token_hex(8)}.vbin"
-                        (VAULT_DIR / v_filename).write_bytes(encrypted_video)
-                        encrypted_videos[video_path] = {
-                            "vaultFile": f"vault/{v_filename}",
-                            "mimeType": mime_type,
-                            "keyB64": base64.b64encode(v_enc + v_mac).decode("ascii"),
-                        }
-                    shared_v = encrypted_videos[video_path]
-                    video_entry = {
-                        **shared_v,
-                        "caption": final_caption,
-                    }
+            if not resolved_src:
+                raise ValueError("Missing configured video. Set video: none for text only.")
+            video_path = (PRIVATE_DIR / resolved_src).resolve()
+            video_entry = {
+                **package_video(video_path, vault, encrypted_videos, clips),
+                "caption": final_caption,
+            }
 
         fallback_name = names[0] if names else "Friend"
         letter_payload: dict[str, object] = {
@@ -254,14 +292,7 @@ def main() -> int:
             "video": video_entry,
         }
 
-        if is_public:
-            (VAULT_DIR / "public-letter.json").write_text(
-                json.dumps(letter_payload, ensure_ascii=False, indent=2),
-                encoding="utf-8",
-            )
-            public_published = True
-            continue
-
+        public_published |= is_public
         l_enc = secrets.token_bytes(32)
         l_mac = secrets.token_bytes(32)
         letter_bytes = json.dumps(letter_payload, ensure_ascii=False).encode("utf-8")
@@ -271,7 +302,7 @@ def main() -> int:
             letter_bytes += b" " * pad_len
         encrypted_letter = encrypt_blob(l_enc, l_mac, letter_bytes)
         l_filename = f"l_{secrets.token_hex(8)}.lbin"
-        (VAULT_DIR / l_filename).write_bytes(encrypted_letter)
+        (vault / l_filename).write_bytes(encrypted_letter)
 
         slot_payload = json.dumps(
             {
@@ -297,8 +328,10 @@ def main() -> int:
             }
         )
 
-        published_count += 1
+        published_count += int(not is_public)
 
+    if not slots:
+        raise ValueError("No enabled letters.")
     secrets.SystemRandom().shuffle(slots)
 
     index_data = {
@@ -308,20 +341,49 @@ def main() -> int:
         "saltB64": base64.b64encode(salt).decode("ascii"),
         "slots": slots,
     }
-    (VAULT_DIR / "index.json").write_text(
+    (vault / "index.json").write_text(
         json.dumps(index_data, ensure_ascii=False, indent=2),
         encoding="utf-8",
     )
 
     print(
-        f"Vault built at {VAULT_DIR}: {published_count} private letter(s) published "
-        f"({len(slots)} code slot(s), {len(encrypted_videos)} unique video(s)), "
+        f"Vault built at {vault}: {published_count} private letter(s) published "
+        f"({len(slots)} code slot(s), {sum('vaultFile' in v for v in encrypted_videos.values())} unique video(s)), "
         f"public letter={'yes' if public_published else 'no'}."
     )
-    if skipped:
-        print("Skipped drafts:")
-        for line in skipped:
-            print(f"  - {line}")
+    print(f"Skipped {len(skipped)} disabled draft(s).")
+    save_private(VIDEO_CACHE, clips)
+    return 0
+
+
+def main() -> int:
+    if not PRIVATE_DIR.is_dir():
+        print(f"Error: {PRIVATE_DIR} not found.", file=sys.stderr)
+        return 1
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--issue-keys", action="store_true", help="Create keys only for new, enabled letters.")
+    parser.add_argument("--keep-existing", action="store_true", help="Import existing codes when issuing keys.")
+    args = parser.parse_args()
+    if args.issue_keys:
+        issue_keys(args.keep_existing)
+    # A missing clip or invalid letter must not destroy the previous vault.
+    staging = Path(tempfile.mkdtemp(prefix=".vault-", dir=PRIVATE_DIR))
+    result = build(staging)
+    if result:
+        return result
+    backup = staging.with_name(staging.name + "-previous")
+    if VAULT_DIR.exists():
+        VAULT_DIR.rename(backup)
+    try:
+        staging.rename(VAULT_DIR)
+    except OSError:
+        if backup.exists():
+            backup.rename(VAULT_DIR)
+        raise
+    print(f"Ready at {VAULT_DIR}")
+    if backup.exists():
+        print(f"Previous vault saved at {backup}")
     return 0
 
 
