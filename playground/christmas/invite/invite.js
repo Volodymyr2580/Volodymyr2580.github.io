@@ -1,5 +1,13 @@
 (() => {
   'use strict';
+  // Preserve the isolated trial even if the tree animation is unavailable.
+  const trial = new URLSearchParams(location.search).get('trial');
+  if (trial !== null) {
+    const target = new URL('../', location.href);
+    target.searchParams.set('trial', trial === 'snow' ? 'snow' : 'card');
+    if (trial === 'card') target.hash = location.hash;
+    document.querySelector('.open').href = target.href;
+  }
   const canvas = document.getElementById('winter');
   if (!canvas.getContext('2d', { alpha: false }) || typeof makeWinterScene !== 'function') return;
   const control = document.getElementById('motion');

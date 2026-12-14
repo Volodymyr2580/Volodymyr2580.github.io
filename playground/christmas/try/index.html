@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="theme-color" content="#09152b">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
+  <title>试寄一封圣诞信 · 圣诞邮局</title>
+  <link rel="icon" href="../postmark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="design.css">
+  <script defer src="qr.js"></script>
+  <script defer src="letter.js?v=20261214c"></script>
+  <script defer src="card.js"></script>
+  <script defer src="design.js"></script>
+</head>
+<body>
+  <main>
+    <section class="editor" aria-labelledby="title">
+      <p class="masthead" lang="en">Christmas Post Office</p>
+      <h1 id="title">试寄一封圣诞信</h1>
+      <p class="lead">写下对方的称呼，再想一句你们才懂的口令。</p>
+      <form id="editor" autocomplete="off">
+        <label for="name">卡片上的称呼</label>
+        <input id="name" value="小鹿" placeholder="名字或昵称" maxlength="24" required enterkeyhint="next" autocomplete="off">
+        <label for="phrase">取信口令</label>
+        <div class="field">
+          <input id="phrase" value="热可可加两颗糖" maxlength="60" placeholder="可以是一句中文" required autocapitalize="off" spellcheck="false" autocomplete="off" autocorrect="off" aria-describedby="warning">
+          <button type="button" command="--copy" commandfor="phrase">复制口令</button>
+        </div>
+        <p id="warning">只用于示例信，不会更改正式信件。请勿使用账号密码。</p>
+        <button id="make" class="gold" type="submit">
+          <svg viewBox="0 0 32 24" width="25" height="19" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
+            <rect x="1.5" y="2" width="29" height="20" rx="2"/><path d="m2 3 14 11L30 3M2 21l10-10m18 10L20 11"/>
+            <circle cx="16" cy="13" r="3.4" fill="#9b3025" stroke="#9b3025"/>
+          </svg>
+          <span>生成专属邀请函</span>
+        </button>
+        <p id="error" role="alert"></p>
+      </form>
+    </section>
+    <section class="preview" id="result" aria-label="邀请函预览" tabindex="-1">
+      <div class="paper">
+        <img id="image" src="paper.jpg" alt="圣诞树信纸" width="1080" height="1840">
+        <p id="pending" role="status">正在准备示例卡片…</p>
+      </div>
+      <div class="actions" hidden>
+        <a id="save" download="Christmas.png">保存图片</a>
+        <button type="button" command="--copy" commandfor="url">复制链接</button>
+        <a id="open">试着拆信 <span aria-hidden="true">↗</span></a>
+      </div>
+      <input id="url" aria-label="试寄链接" readonly hidden>
+      <p class="tip">微信里可长按图片保存。卡片和口令请分开发。</p>
+    </section>
+  </main>
+  <output role="status"></output>
+  <noscript>请打开浏览器的 JavaScript 功能后再试。</noscript>
+</body>
+</html>
