@@ -1,5 +1,5 @@
 // Shared by the offline interview and the attachment at the end of a letter.
-window.mountChristmasChapters = function (frame, video, chapters, getClip) {
+window.mountChristmasChapters = function (frame, video, chapters, getClip, streams) {
   'use strict';
   const player = document.createElement('section');
   player.className = 'interview';
@@ -48,6 +48,9 @@ window.mountChristmasChapters = function (frame, video, chapters, getClip) {
   let objectUrl;
   let loading = false;
   let upcoming;
+  let nearby;
+  let streaming = false;
+  let started = false;
   const trackElement = document.createElement('track');
   trackElement.kind = 'subtitles';
   trackElement.label = '访谈字幕';
@@ -166,6 +169,7 @@ window.mountChristmasChapters = function (frame, video, chapters, getClip) {
   }
 
   function choose(i) {
+    nearby?.disconnect();
     select(i, true);
     // The letter has its own scroll area, separate from the directory.
     video.scrollIntoView({ block: 'nearest', behavior: 'instant' });
@@ -176,12 +180,17 @@ window.mountChristmasChapters = function (frame, video, chapters, getClip) {
     upcoming = null;
   }
 
-  // Only fetch one clip ahead, near the end of a playing chapter.
+  const canStream = item => streams && item.mimeType === 'video/mp4' && item.vaultFile;
+
+  // For automatic playback, only warm the beginning of the next question.
   function queueNext() {
     if (!canAdvance() || loading || upcoming || video.paused ||
         !Number.isFinite(video.duration) || video.duration - video.currentTime > 15) return;
     const controller = new AbortController();
-    const pending = Promise.resolve(getClip(chapters[active + 1], controller.signal, report(controller))).catch(() => null);
+    const item = chapters[active + 1];
+    const pending = (canStream(item)
+      ? streams.prepare(item, controller.signal, 'low')
+      : Promise.resolve(getClip(item, controller.signal, report(controller)))).catch(() => null);
     upcoming = { index: active + 1, request: controller, pending };
   }
 
@@ -195,8 +204,9 @@ window.mountChristmasChapters = function (frame, video, chapters, getClip) {
     objectUrl = null;
   }
 
-  async function select(i, play) {
+  async function select(i, play, recovery = null) {
     if (!chapters[i]) return;
+    started = true;
     const rate = video.playbackRate;
     loading = true;
     const cached = upcoming?.index === i ? upcoming : null;
@@ -206,6 +216,7 @@ window.mountChristmasChapters = function (frame, video, chapters, getClip) {
     const { signal } = request;
     active = i;
     const item = chapters[i];
+    streaming = !recovery && !!canStream(item);
     prev.disabled = i === 0;
     next.disabled = i === chapters.length - 1;
     find('.iv-count').textContent = i ? item.id : item.title;
@@ -219,18 +230,39 @@ window.mountChristmasChapters = function (frame, video, chapters, getClip) {
     }
     subs.firstElementChild.textContent = '';
     subs.lastElementChild.textContent = '';
-    message('正在准备视频…');
+    message(streaming ? '正在缓冲…' : '正在准备视频…');
+    if (i > 0) video.removeAttribute('poster');
+    if (streaming) {
+      const prepared = cached?.pending || streams.prepare(item, signal).catch(() => null);
+      const fallback = bytes => {
+        if (!signal.aborted) select(i, !video.paused || (play && loading), { bytes, time: video.currentTime });
+      };
+      try {
+        streams.attach(video, item, signal, prepared, fallback);
+        video.playbackRate = rate;
+        if (play) {
+          video.play().catch(err => {
+            if (signal.aborted || err.name === 'AbortError') return;
+            if (err.name === 'NotAllowedError') message('点视频上的播放键继续观看。');
+            else fallback();
+          });
+        }
+      } catch {
+        fallback();
+      }
+      return;
+    }
     try {
       let source = cached && await cached.pending;
       if (signal.aborted) return;
-      if (!source) source = await getClip(item, signal, report(request));
+      if (!source) source = await getClip(item, signal, report(request), recovery?.bytes);
       if (signal.aborted) return;
       if (source instanceof Blob) objectUrl = URL.createObjectURL(source);
       loading = false;
       message('');
-      if (i > 0) video.removeAttribute('poster');
       video.src = objectUrl || source;
       video.load();
+      if (recovery?.time > 0) video.currentTime = recovery.time;
       video.playbackRate = rate;
       if (play) await video.play();
     } catch (err) {
@@ -251,13 +283,20 @@ window.mountChristmasChapters = function (frame, video, chapters, getClip) {
   }, events);
   video.addEventListener('seeked', renderText, events);
   video.addEventListener('loadedmetadata', () => {
+    if (streaming) loading = false;
     if (!loading) {
       message('');
       setCaptions();
     }
   }, events);
   video.addEventListener('loadeddata', () => {
-    if (!loading) setCaptions();
+    if (!loading) {
+      message('');
+      setCaptions();
+    }
+  }, events);
+  video.addEventListener('waiting', () => {
+    if (streaming && !video.paused) message('正在缓冲…');
   }, events);
   video.addEventListener('play', () => {
     if (!loading) positionText();
@@ -267,7 +306,7 @@ window.mountChristmasChapters = function (frame, video, chapters, getClip) {
     positionText();
   }, events);
   video.addEventListener('error', () => {
-    if (video.error && !loading) message('视频加载失败，请重新选择该题。');
+    if (video.error && !loading && !streaming) message('视频加载失败，请重新选择该题。');
   }, events);
   video.addEventListener('ended', () => {
     if (canAdvance()) select(active + 1, true);
@@ -278,7 +317,18 @@ window.mountChristmasChapters = function (frame, video, chapters, getClip) {
   video.addEventListener('webkitbeginfullscreen', positionText, events);
   video.addEventListener('webkitendfullscreen', positionText, events);
   positionText();
-  select(0, false);
+  // The attachment starts hidden while the letter is being written. Native
+  // lazy loading alone cannot defer fetch() of encrypted bytes.
+  if (window.IntersectionObserver && getClip) {
+    nearby = new IntersectionObserver(entries => {
+      if (started || !entries.some(entry => entry.isIntersecting)) return;
+      nearby.disconnect();
+      select(0, false);
+    }, { rootMargin: '320px 0px' });
+    nearby.observe(video);
+  } else {
+    select(0, false);
+  }
 
   return {
     get continuing() {
@@ -286,6 +336,7 @@ window.mountChristmasChapters = function (frame, video, chapters, getClip) {
     },
     destroy() {
       lifetime.abort();
+      nearby?.disconnect();
       resize?.disconnect();
       trackElement.remove();
       release();

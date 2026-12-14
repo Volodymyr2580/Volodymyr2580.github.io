@@ -46,6 +46,7 @@
   let chapterPlayer = null;
   let activeVideoObjectUrl = null;
   let videoDecryptGeneration = 0;
+  let attachmentRequest;
   let userScrolledLetter = false;
   let vaultIndexCache = null;
   let attempt = 0;
@@ -148,15 +149,24 @@
     return new Uint8Array(plaintextBuf);
   }
 
-  async function loadVaultIndex() {
-    if (vaultIndexCache) return vaultIndexCache;
-    const res = await fetch('vault/index.json', { cache: 'no-store' });
-    if (!res.ok) throw new Error('Failed to load vault index.');
-    vaultIndexCache = await res.json();
+  function loadVaultIndex() {
+    // Share the in-flight request with Open, including a very quick paste.
+    if (!vaultIndexCache) {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 12000);
+      vaultIndexCache = fetch('vault/index.json', { cache: 'no-store', signal: controller.signal })
+        .then(res => {
+          if (!res.ok) throw new Error('Failed to load vault index.');
+          return res.json();
+        }).finally(() => clearTimeout(timeout)).catch(err => {
+          vaultIndexCache = null;
+          throw err;
+        });
+    }
     return vaultIndexCache;
   }
 
-  async function unlockVaultLetter(rawCode) {
+  async function unlockVaultLetter(rawCode, deferVideo = false) {
     const index = await loadVaultIndex();
     if (!index || !Array.isArray(index.slots) || !index.slots.length) {
       throw new Error('Invalid vault index');
@@ -172,16 +182,20 @@
 
     const slotPlain = await decryptBlob(encKey, macKey, b64ToBytes(slot.payload));
     const slotInfo = JSON.parse(new TextDecoder().decode(slotPlain));
-    const letterRes = await fetch(slotInfo.letterFile, { cache: 'no-store' });
-    if (!letterRes.ok) throw new Error('Failed to load encrypted letter.');
-
-    const letterCombinedKey = b64ToBytes(slotInfo.letterKeyB64);
-    const letterPlain = await decryptBlob(
-      letterCombinedKey.slice(0, 32),
-      letterCombinedKey.slice(32, 64),
-      new Uint8Array(await letterRes.arrayBuffer())
-    );
-    return JSON.parse(new TextDecoder().decode(letterPlain));
+    async function readPacket(signal) {
+      const res = await fetch(slotInfo.letterFile, { signal, priority: deferVideo && slotInfo.message ? 'low' : 'auto' });
+      if (!res.ok) throw new Error('Failed to load encrypted letter.');
+      const key = b64ToBytes(slotInfo.letterKeyB64);
+      const plain = await decryptBlob(key.slice(0, 32), key.slice(32), new Uint8Array(await res.arrayBuffer()));
+      return JSON.parse(new TextDecoder().decode(plain));
+    }
+    if (deferVideo && slotInfo.message) {
+      return {
+        ...slotInfo.message,
+        video: slotInfo.hasVideo ? { resolve: async signal => (await readPacket(signal)).video } : null,
+      };
+    }
+    return readPacket();
   }
 
   function syncBgmUi(playing) {
@@ -473,8 +487,8 @@
     return bytes;
   }
 
-  async function loadVideoClip(clip, signal, progress) {
-    const encrypted = await fetchEncryptedVideo(clip.vaultFile, signal, progress);
+  async function loadVideoClip(clip, signal, progress, received) {
+    const encrypted = received || await fetchEncryptedVideo(clip.vaultFile, signal, progress);
     const key = b64ToBytes(clip.keyB64);
     const data = await decryptBlob(key.slice(0, 32), key.slice(32, 64), encrypted);
     return new Blob([data], { type: clip.mimeType || 'video/mp4' });
@@ -485,7 +499,7 @@
     chapterPlayer = null;
     videoDecryptGeneration += 1;
     const gen = videoDecryptGeneration;
-    currentVideo = videoConfig?.chapters?.length || videoConfig?.vaultFile || videoConfig?.src
+    currentVideo = videoConfig?.resolve || videoConfig?.chapters?.length || videoConfig?.vaultFile || videoConfig?.src
       ? videoConfig : null;
 
     if (!letterVideoWrap || !letterVideo) return;
@@ -500,6 +514,36 @@
     letterVideoFrame.hidden = true;
 
     if (!currentVideo) return;
+    if (currentVideo.resolve) {
+      letterVideoCaption.textContent = '2026 Summary';
+      const load = async () => {
+        attachmentRequest = new AbortController();
+        const controller = attachmentRequest;
+        const timeout = setTimeout(() => controller.abort(), 15000);
+        letterVideoStatus.hidden = false;
+        letterVideoStatus.textContent = '正在加载访谈目录…';
+        try {
+          const video = await videoConfig.resolve(controller.signal);
+          if (gen !== videoDecryptGeneration) return;
+          const visible = !letterVideoWrap.hidden;
+          prepareVideoAttachment(video);
+          if (visible) revealVideoAttachment();
+        } catch {
+          if (gen !== videoDecryptGeneration) return;
+          const retry = document.createElement('button');
+          retry.className = 'letter-action';
+          retry.type = 'button';
+          retry.textContent = '重新加载访谈';
+          retry.addEventListener('click', load, { once: true });
+          letterVideoStatus.replaceChildren(retry);
+        } finally {
+          clearTimeout(timeout);
+          if (attachmentRequest === controller) attachmentRequest = null;
+        }
+      };
+      load();
+      return;
+    }
     letterVideoCaption.textContent = currentVideo.chapters?.length
       ? '2026 Summary'
       : (currentVideo.caption || '');
@@ -507,7 +551,8 @@
     if (currentVideo.chapters?.length) {
       letterVideoFrame.hidden = false;
       chapterPlayer = window.mountChristmasChapters(
-        letterVideoFrame, letterVideo, currentVideo.chapters, loadVideoClip
+        letterVideoFrame, letterVideo, currentVideo.chapters, loadVideoClip,
+        window.createChristmasStreams?.(b64ToBytes, decryptBlob)
       );
       return;
     }
@@ -551,6 +596,8 @@
   }
 
   function resetVideoAttachment() {
+    attachmentRequest?.abort();
+    attachmentRequest = null;
     chapterPlayer?.destroy();
     chapterPlayer = null;
     currentVideo = null;
@@ -821,7 +868,7 @@
         }
         unlocked = await ChristmasTrial.read(token, code.value);
       } else {
-        unlocked = await unlockVaultLetter(code.value);
+        unlocked = await unlockVaultLetter(code.value, true);
       }
       if (id !== attempt || !pickupDialog.open || !mail.open) return;
       if (!unlocked) {
@@ -851,6 +898,7 @@
     if (isOpening || pickupDialog.open) return;
     delivery?.cancel();
     clearPickupStatus();
+    if (!trialMode) loadVaultIndex().catch(() => {}); // Open retries on failure.
     code.value = '';
     pickupDialog.showModal();
     code.focus({ preventScroll: true });

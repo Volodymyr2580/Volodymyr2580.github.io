@@ -9,10 +9,11 @@
   <link rel="icon" href="postmark.svg" type="image/svg+xml">
   <meta name="referrer" content="no-referrer">
   <link rel="stylesheet" href="style.css?v=20261214d">
-  <link rel="stylesheet" href="chapters.css?v=20261214b">
-  <script defer src="chapters.js?v=20261214b"></script>
+  <link rel="stylesheet" href="chapters.css?v=20261214e">
+  <script async fetchpriority="low" src="stream.js?v=20261214e"></script>
+  <script defer src="chapters.js?v=20261214e"></script>
   <script defer src="try/letter.js?v=20261214c"></script>
-  <script defer src="app.js?v=20261214d"></script>
+  <script defer src="app.js?v=20261214e"></script>
 </head>
 <body>
   <main class="scene">
@@ -290,7 +291,7 @@
         <figcaption id="letter-video-caption" class="letter-video-caption"></figcaption>
         <p id="letter-video-status" class="letter-video-status" hidden></p>
         <div id="letter-video-frame" class="letter-video-frame" hidden>
-          <video id="letter-video" controls playsinline webkit-playsinline x5-playsinline preload="metadata"></video>
+          <video id="letter-video" controls playsinline webkit-playsinline x5-playsinline loading="lazy" preload="metadata" width="1280" height="720"></video>
         </div>
       </figure>
       <footer class="letter-footer">

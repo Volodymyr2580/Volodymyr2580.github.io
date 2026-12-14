@@ -234,6 +234,7 @@ def build(vault: Path) -> int:
     clips = json.loads(VIDEO_CACHE.read_text()) if VIDEO_CACHE.is_file() else {}
     salt = secrets.token_bytes(16)
     slots: list[dict[str, str]] = []
+    pending_slots = []
     seen_tags: set[str] = set()
     encrypted_videos: dict[Path, dict] = {}
     published_count = 0
@@ -305,10 +306,14 @@ def build(vault: Path) -> int:
         l_filename = f"l_{secrets.token_hex(8)}.lbin"
         (vault / l_filename).write_bytes(encrypted_letter)
 
+        # The password dialog can prefetch just the sealed messages. Keep
+        # the original packet for media metadata and older invitation pages.
         slot_payload = json.dumps(
             {
                 "letterFile": f"vault/{l_filename}",
                 "letterKeyB64": base64.b64encode(l_enc + l_mac).decode("ascii"),
+                "message": {k: v for k, v in letter_payload.items() if k != "video"},
+                "hasVideo": video_entry is not None,
             },
             ensure_ascii=False,
         ).encode("utf-8")
@@ -321,15 +326,20 @@ def build(vault: Path) -> int:
             )
             return 1
         seen_tags.add(tag)
-        encrypted_slot = encrypt_blob(slot_enc_key, slot_mac_key, slot_payload)
+        pending_slots.append((tag, slot_enc_key, slot_mac_key, slot_payload))
+        published_count += int(not is_public)
+
+    # Keep all messages the same size so the index does not disclose lengths.
+    largest = max((len(s[3]) for s in pending_slots), default=0)
+    padded_size = largest + (-largest % 1024)
+    for tag, slot_enc_key, slot_mac_key, slot_payload in pending_slots:
+        encrypted_slot = encrypt_blob(slot_enc_key, slot_mac_key, slot_payload.ljust(padded_size))
         slots.append(
             {
                 "tag": tag,
                 "payload": base64.b64encode(encrypted_slot).decode("ascii"),
             }
         )
-
-        published_count += int(not is_public)
 
     if not slots:
         raise ValueError("No enabled letters.")
