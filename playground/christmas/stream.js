@@ -48,7 +48,7 @@ window.createChristmasStreams = function (decode, decryptBlob) {
     return segment;
   }
 
-  async function prepare(clip, signal, priority = 'auto') {
+  async function readIndex(clip, signal, priority) {
     const path = clip.vaultFile.replace(/^vault\//, 'stream/').replace(/\.vbin$/, '.json');
     const res = await fetch(path, { signal, priority });
     if (!res.ok) throw new Error('No stream index');
@@ -59,6 +59,19 @@ window.createChristmasStreams = function (decode, decryptBlob) {
     const info = await new Response(json).json();
     if (info.file !== clip.vaultFile || !info.segments?.length) throw new Error('Stream mismatch');
     const key = await subtle.importKey('raw', keys.slice(0, 32), 'AES-CTR', false, ['decrypt']);
+    return { info, key };
+  }
+
+  // The small intro map can arrive during reading. No media bytes yet.
+  let intro;
+  function warmIndex(clip, signal) {
+    intro = { clip, pending: readIndex(clip, signal, 'low').catch(() => null) };
+  }
+
+  async function prepare(clip, signal, priority = 'auto') {
+    const cached = intro?.clip === clip && await intro.pending;
+    if (signal.aborted) return null;
+    const { info, key } = cached || await readIndex(clip, signal, priority);
     const first = await readPart(info, key, 0, signal, priority);
     return { info, key, first };
   }
@@ -69,7 +82,7 @@ window.createChristmasStreams = function (decode, decryptBlob) {
     const events = { signal };
     const remote = video.disableRemotePlayback;
     if (Source === window.ManagedMediaSource) video.disableRemotePlayback = true;
-    let buffer, plan, inFlight;
+    let buffer, plan, inFlight, ahead;
     let failed = false;
     const requested = new Set();
     const fail = result => {
@@ -86,6 +99,7 @@ window.createChristmasStreams = function (decode, decryptBlob) {
     signal.addEventListener('abort', () => {
       clearTimeout(watchdog);
       inFlight?.controller.abort();
+      ahead?.controller.abort();
       if (Source === window.ManagedMediaSource) video.disableRemotePlayback = remote;
       URL.revokeObjectURL(url);
     }, { once: true });
@@ -95,8 +109,14 @@ window.createChristmasStreams = function (decode, decryptBlob) {
       return (after < 0 ? plan.info.segments.length : after) - 1;
     }
 
-    // Keep a short runway ahead. A seek skips directly to the relevant GOP
-    // (the group of frames starting with a keyframe), even across long gaps.
+    function download(index) {
+      const controller = new AbortController();
+      const pending = readPart(plan.info, plan.key, index, controller.signal, 'auto').catch(() => null);
+      return { index, controller, pending };
+    }
+
+    // Allow two concurrent reads while playing, but always append in order.
+    // A seek starts at the target keyframe without filling earlier gaps.
     async function pump() {
       if (signal.aborted || failed || !buffer || buffer.updating || inFlight || source.readyState === 'closed') return;
       const parts = plan.info.segments;
@@ -108,32 +128,31 @@ window.createChristmasStreams = function (decode, decryptBlob) {
         return;
       }
       if (parts[i].t > now + (video.paused ? 250 : 15000)) return;
-      const job = new AbortController();
-      inFlight = { controller: job, index: i };
+      if (ahead && ahead.index !== i) ahead.controller.abort();
+      if (i === 0 && plan.first) {
+        inFlight = { index: 0, controller: new AbortController(), pending: plan.first };
+        plan.first = null;
+      } else {
+        inFlight = ahead?.index === i ? ahead : download(i);
+      }
+      ahead = null;
+      const job = inFlight;
       watch();
       try {
-        let data;
-        if (i === 0 && plan.first) {
-          data = plan.first;
-          plan.first = null;
-        } else {
-          for (let attempt = 0; attempt < 2; attempt++) {
-            try {
-              data = await readPart(plan.info, plan.key, i, job.signal, 'auto');
-              break;
-            } catch (err) {
-              if (job.signal.aborted || attempt) throw err;
-            }
-          }
+        if (!video.paused && !job.pending.whole && !requested.has(i + 1) && parts[i + 1]?.t <= now + 15000) {
+          ahead = download(i + 1);
         }
-        if (job.signal.aborted || signal.aborted) return;
+        let data = await job.pending;
+        if (job.controller.signal.aborted) return;
+        if (!data) data = await readPart(plan.info, plan.key, i, job.controller.signal, 'auto');
+        if (job.controller.signal.aborted || signal.aborted) return;
         if (data.whole) return fail(data);
         requested.add(i);
         buffer.appendBuffer(data);
       } catch {
-        if (!job.signal.aborted) fail();
+        if (!job.controller.signal.aborted) fail();
       } finally {
-        if (job === inFlight?.controller) {
+        if (job === inFlight) {
           inFlight = null;
           clearTimeout(watchdog);
         }
@@ -145,6 +164,10 @@ window.createChristmasStreams = function (decode, decryptBlob) {
       const i = segmentAt(video.currentTime * 1000);
       // A waiting event can already have started the seek target.
       if (inFlight?.index === i) return;
+      if (ahead && ahead.index !== i) {
+        ahead.controller.abort();
+        ahead = null;
+      }
       if (inFlight) {
         inFlight.controller.abort();
         inFlight = null;
@@ -194,5 +217,5 @@ window.createChristmasStreams = function (decode, decryptBlob) {
     video.load();
   }
 
-  return { prepare, attach };
+  return { prepare, attach, warmIndex };
 };

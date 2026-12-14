@@ -17,7 +17,7 @@ ORIGIN = "https://volodymyr2580.github.io"
 MARKER = "assets/pages-revision.txt"
 OUTPUT = ROOT / "_public"
 # Keep this subtree fixed until a separate review of the letters and media.
-CHRISTMAS_TREE = "344d7be54f1be1be7b59fff7684afbc5743e04a8"
+CHRISTMAS_TREE = "814b88dc772be8caed313193f96a49d5a2547d24"
 FOLDERS = {"assets", "blogs", "images", "notes", "playground", "research"}
 VAULT = "playground/christmas/vault/"
 CLIP = re.compile(r"playground/christmas/vault/v_[0-9a-f]{16}\.vbin")

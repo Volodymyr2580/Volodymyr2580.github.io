@@ -186,6 +186,9 @@ window.mountChristmasChapters = function (frame, video, chapters, getClip, strea
   function queueNext() {
     if (!canAdvance() || loading || upcoming || video.paused ||
         !Number.isFinite(video.duration) || video.duration - video.currentTime > 15) return;
+    // Give this chapter both download slots until the last fragment is ready.
+    const ranges = video.buffered;
+    if (streaming && (!ranges.length || ranges.end(ranges.length - 1) < video.duration - .1)) return;
     const controller = new AbortController();
     const item = chapters[active + 1];
     const pending = (canStream(item)
@@ -317,6 +320,9 @@ window.mountChristmasChapters = function (frame, video, chapters, getClip, strea
   video.addEventListener('webkitbeginfullscreen', positionText, events);
   video.addEventListener('webkitendfullscreen', positionText, events);
   positionText();
+  if (canStream(chapters[0]) && !navigator.connection?.saveData) {
+    streams.warmIndex(chapters[0], lifetime.signal);
+  }
   // The attachment starts hidden while the letter is being written. Native
   // lazy loading alone cannot defer fetch() of encrypted bytes.
   if (window.IntersectionObserver && getClip) {
