@@ -13,7 +13,7 @@
 .interview p { margin: 0; }
 .interview button, .interview select { font: inherit; color: inherit; cursor: pointer; }
 .interview :focus-visible { outline: 2px solid var(--red); outline-offset: -2px; }
-.iv-screen { background: #201915; overflow: hidden; border-radius: 3px; }
+.iv-screen { position: relative; background: #201915; overflow: hidden; border-radius: 3px; }
 .interview video {
   display: block;
   width: 100%;
@@ -33,7 +33,19 @@
   justify-content: center;
 }
 .iv-subs [lang=en] { font: 14px/1.32 var(--book); color: #f5dfbc; }
-.iv-status { color: var(--red); padding-block: .55em; }
+.iv-status {
+  position: absolute;
+  z-index: 1;
+  top: 28%;
+  left: 0;
+  width: 100%;
+  pointer-events: none;
+  text-align: center;
+  font-size: 13px;
+  padding: .32rem .5rem;
+  background: #201915d9;
+  color: #fff2d6;
+}
 .iv-main { min-width: 0; }
 .iv-bar, .iv-step, .iv-bar label, .iv-heading {
   display: flex;

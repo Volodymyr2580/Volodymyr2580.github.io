@@ -400,13 +400,76 @@
     }
   }
 
-  async function loadVideoClip(clip, signal) {
-    const res = await fetch(clip.vaultFile, { cache: 'no-store', signal });
-    if (!res.ok) throw new Error('Video download failed');
+  // Fetch bounded byte ranges so a network interruption only repeats one piece.
+  // The full ciphertext still has to pass HMAC verification before any playback.
+  async function fetchEncryptedVideo(file, signal, progress) {
+    const chunk = 1024 * 1024;
+    const options = { cache: 'no-store', signal };
+    const range = (start, end) => fetch(file, {
+      ...options, headers: { Range: `bytes=${start}-${end}` },
+    });
+    let first;
+    try {
+      first = await range(0, chunk - 1);
+    } catch (err) {
+      if (signal?.aborted) throw err;
+      first = await fetch(file, options);
+    }
+    if (first.status === 200) return new Uint8Array(await first.arrayBuffer());
+    const header = first.headers.get('Content-Range') || '';
+    const total = Number(header.split('/')[1]);
+    // Some webviews or static hosts ignore byte ranges or hide the range header.
+    if (first.status !== 206 || !Number.isSafeInteger(total) || total < 48 || total > 128 * 1024 * 1024) {
+      const res = await fetch(file, options);
+      if (!res.ok) throw new Error('Video download failed');
+      return new Uint8Array(await res.arrayBuffer());
+    }
+
+    const bytes = new Uint8Array(total);
+    let received = 0;
+    async function store(res, start, end) {
+      if (res.status !== 206 || res.headers.get('Content-Range') !== `bytes ${start}-${end}/${total}`) {
+        throw new Error('Unexpected video range');
+      }
+      const part = new Uint8Array(await res.arrayBuffer());
+      if (part.length !== end - start + 1) throw new Error('Incomplete video range');
+      bytes.set(part, start);
+      received += part.length;
+      progress?.(received, total);
+    }
+    let next = chunk;
+    async function retrieve(start, initial) {
+      const end = Math.min(start + chunk, total) - 1;
+      for (let retry = 0; retry < 3; retry++) {
+        try {
+          const response = initial && !retry ? initial : await range(start, end);
+          await store(response, start, end);
+          return;
+        } catch (err) {
+          if (signal?.aborted || retry === 2) {
+            next = total;
+            throw err;
+          }
+        }
+      }
+    }
+    await retrieve(0, first);
+    async function worker() {
+      while (next < total && !signal?.aborted) {
+        const start = next;
+        next += chunk;
+        await retrieve(start);
+      }
+    }
+    await Promise.all([worker(), worker(), worker()]);
+    if (signal?.aborted) throw new DOMException('Cancelled', 'AbortError');
+    return bytes;
+  }
+
+  async function loadVideoClip(clip, signal, progress) {
+    const encrypted = await fetchEncryptedVideo(clip.vaultFile, signal, progress);
     const key = b64ToBytes(clip.keyB64);
-    const data = await decryptBlob(
-      key.slice(0, 32), key.slice(32, 64), new Uint8Array(await res.arrayBuffer())
-    );
+    const data = await decryptBlob(key.slice(0, 32), key.slice(32, 64), encrypted);
     return new Blob([data], { type: clip.mimeType || 'video/mp4' });
   }
 

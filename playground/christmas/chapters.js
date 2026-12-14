@@ -8,9 +8,8 @@ window.mountChristmasChapters = function (frame, video, chapters, getClip) {
   player.innerHTML = `
     <div class="iv-layout">
       <div class="iv-main">
-        <div class="iv-screen"></div>
+        <div class="iv-screen"><p class="iv-status" role="status" hidden></p></div>
         <div class="iv-subs" hidden><div></div><div lang="en"></div></div>
-        <p class="iv-status" role="status" hidden></p>
         <div class="iv-bar">
           <div class="iv-step">
             <button type="button" data-prev aria-label="上一段">‹</button>
@@ -157,6 +156,15 @@ window.mountChristmasChapters = function (frame, video, chapters, getClip) {
     status.hidden = !text;
   }
 
+  function report(controller) {
+    return (done, total) => {
+      if (controller !== request || controller.signal.aborted || !loading) return;
+      const percent = Math.floor(done * 100 / total);
+      message(done === total ? '正在解密视频…' :
+        `正在下载本段 ${percent}% · 共 ${(total / 1000000).toFixed(1)} MB`);
+    };
+  }
+
   function choose(i) {
     select(i, true);
     // The letter has its own scroll area, separate from the directory.
@@ -173,7 +181,7 @@ window.mountChristmasChapters = function (frame, video, chapters, getClip) {
     if (!canAdvance() || loading || upcoming || video.paused ||
         !Number.isFinite(video.duration) || video.duration - video.currentTime > 15) return;
     const controller = new AbortController();
-    const pending = Promise.resolve(getClip(chapters[active + 1], controller.signal)).catch(() => null);
+    const pending = Promise.resolve(getClip(chapters[active + 1], controller.signal, report(controller))).catch(() => null);
     upcoming = { index: active + 1, request: controller, pending };
   }
 
@@ -213,10 +221,13 @@ window.mountChristmasChapters = function (frame, video, chapters, getClip) {
     subs.lastElementChild.textContent = '';
     message('正在准备视频…');
     try {
-      const source = (cached && await cached.pending) || await getClip(item, signal);
+      let source = cached && await cached.pending;
+      if (signal.aborted) return;
+      if (!source) source = await getClip(item, signal, report(request));
       if (signal.aborted) return;
       if (source instanceof Blob) objectUrl = URL.createObjectURL(source);
       loading = false;
+      message('');
       if (i > 0) video.removeAttribute('poster');
       video.src = objectUrl || source;
       video.load();
