@@ -11,7 +11,8 @@
   <link rel="stylesheet" href="style.css?v=20261202">
   <script defer src="vendor/peerjs-1.5.5.min.js"></script>
   <script defer src="manual-pair.js?v=20261202"></script>
-  <script defer src="app.js?v=20261202"></script>
+  <script defer src="bridge.js?v=20261218"></script>
+  <script defer src="app.js?v=20261218"></script>
 </head>
 <body>
 <div class="page">
@@ -37,10 +38,20 @@
         <div id="pair-actions">
           <p class="muted">创建邀请，把链接发给另一台电脑或手机。对方打开即可加入。</p>
           <button id="create" type="button" class="primary wide">创建邀请</button>
+          <details id="beijing" hidden>
+            <summary>跨网邀请 · 北京中转</summary>
+            <form id="private-create" class="manual-body" autocomplete="off">
+              <label for="owner-token">站主创建口令</label>
+              <input id="owner-token" type="password" autocomplete="off" autocapitalize="none" required maxlength="100" placeholder="仅创建方需要">
+              <label class="checkbox"><input id="force-bridge" type="checkbox">始终使用北京中转</label>
+              <p class="muted">优先直连，5 秒内连不上就切换至加密中转。文件不在服务器保存，中转空闲 30 分钟后断开。</p>
+              <button type="submit" class="secondary wide" id="private-start">创建跨网邀请</button>
+            </form>
+          </details>
           <div class="divider"><span>已有邀请</span></div>
           <form id="join-form">
             <label for="join-code">配对码或邀请链接</label>
-            <div class="join-fields"><input id="join-code" type="text" placeholder="粘贴链接或 16 位配对码" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="2048"><button id="join" class="secondary" type="submit">加入</button></div>
+            <div class="join-fields"><input id="join-code" type="text" placeholder="粘贴邀请链接或配对码" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="2048"><button id="join" class="secondary" type="submit">加入</button></div>
           </form>
         </div>
         <div id="room" hidden>
@@ -111,7 +122,7 @@
         <fieldset id="network-settings"><legend>中转服务</legend><label for="turn-urls">TURN 地址（每行一个）</label><textarea id="turn-urls" rows="2" placeholder="turn:your-server.example:3478&#10;turns:your-server.example:5349"></textarea><div class="field-grid"><div><label for="turn-user">用户名</label><input id="turn-user" autocomplete="off"></div><div><label for="turn-password">密码或临时凭据</label><input id="turn-password" type="password" autocomplete="off"></div></div><label class="checkbox"><input id="relay-only" type="checkbox">仅通过中转连接</label></fieldset>
         <p class="fine">同一 Wi-Fi 也可能启用设备隔离。可尝试同一手机热点，并检查浏览器的本地网络访问权限。</p></div></details>
       <details id="connection-debug" hidden><summary>查看连接诊断</summary><div class="details-body"><p>向维护者反馈时可复制下方文字。诊断仅在本机显示，包含连接阶段和状态。</p><pre id="connection-diagnostic"></pre></div></details>
-      <details><summary>文件如何保存？能传多大的文件？</summary><div class="details-body"><p>两端通过 WebRTC 加密传输文件。直接连接时，文件在设备之间传递。普通邀请依赖公共 PeerJS 配对服务。</p><p>桌面 Chrome 或 Edge 支持选择保存位置时，可边接收边写入硬盘。其他浏览器先接收到内存，完成后点“下载”。待下载文件合计上限为 128 MiB，下载后清空记录可释放空间。</p><p>传输期间请保持设备在线。如需发送文件夹，可先压缩成 ZIP。中断后需重新发送。</p></div></details>
+      <details><summary>文件如何保存？能传多大的文件？</summary><div class="details-body"><p>普通邀请通过公共 PeerJS 配对，使用 WebRTC 传输。跨网邀请由站主在北京站创建，对方打开链接即可加入。中转时两端在浏览器内加密文件和聊天内容，服务器仅转发密文。请勿公开邀请链接或配对码。</p><p>桌面 Chrome 或 Edge 支持选择保存位置时，可边接收边写入硬盘。其他浏览器先接收到内存，完成后点“下载”。待下载文件合计上限为 128 MiB，下载后清空记录可释放空间。</p><p>传输期间请保持设备在线。如需发送文件夹，可先压缩成 ZIP。中断后需重新发送。</p></div></details>
     </section>
   </main>
 </div>

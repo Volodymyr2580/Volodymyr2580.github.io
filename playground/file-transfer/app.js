@@ -10,12 +10,13 @@
   let lastGuestAttempt = null;
   const records = new Set();
   const CHAT_LIMIT = 1000, CHAT_HISTORY = 200;
-  const BUILD = '20261202';
+  const BUILD = '20261218';
+  const beijing = location.origin === 'https://volodymyr.cn' && !!window.FileBridgePrivate;
   const chatPending = new Map();
   const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
   const hex = bytes => Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, '0')).join('');
   const randomHex = () => hex(crypto.getRandomValues(new Uint8Array(16)));
-  const formatCode = code => code.match(/.{1,4}/g).join('-');
+  const formatCode = code => code.length === 30 ? 'BJ-' + code.slice(2).match(/.{4}/g).join('-') : code.match(/.{1,4}/g).join('-');
   const sizeText = n => n < 1024 ? `${n} B` : n < 1024 ** 2 ? `${(n / 1024).toFixed(1)} KiB` : n < 1024 ** 3 ? `${(n / 1024 ** 2).toFixed(1)} MiB` : `${(n / 1024 ** 3).toFixed(2)} GiB`;
   const safeName = name => name.replace(/[\x00-\x1f\x7f/\\:*?"<>|]/g, '_').replace(/[. ]+$/, '').slice(0, 180) || 'download';
   function notice(text) { $('notice').textContent = text; $('notice').hidden = !text; }
@@ -30,13 +31,13 @@
     s.diagnostics.push({event, stage: s.stage, ice: pc?.iceConnectionState || 'none', remoteDescription: !!pc?.remoteDescription});
     if (s.diagnostics.length > 15) s.diagnostics.shift();
     $('connection-debug').hidden = false;
-    $('connection-diagnostic').textContent = JSON.stringify({version: BUILD, pairing: s.manual ? 'manual' : 'public', role: s.host ? 'create' : 'join', turnConfigured: s.turnConfigured, events: s.diagnostics}, null, 2);
+    $('connection-diagnostic').textContent = JSON.stringify({version: BUILD, pairing: s.privateRoom ? 'private' : s.manual ? 'manual' : 'public', role: s.host ? 'create' : 'join', turnConfigured: s.turnConfigured, events: s.diagnostics}, null, 2);
   }
   function pairingStage(s, stage) {
     s.stage = stage;
     clearTimeout(s.retryHintTimer);
     $('join-retry').hidden = true;
-    if (!s.host && !s.manual && (stage === 'signal' || stage === 'connecting')) {
+    if (!s.host && !s.manual && !s.privateRoom && (stage === 'signal' || stage === 'connecting')) {
       s.retryHintTimer = setTimeout(() => {
         if (session !== s || s.stage !== stage || s.authenticated) return;
         $('join-retry-tip').textContent = stage === 'signal'
@@ -100,7 +101,7 @@
       notice(`${message} 当前配对码仍有效，对方可以用同一码重试。`);
       refresh(); return;
     }
-    const signalFailed = !s.manual && ['signal', 'recovering'].includes(s.stage);
+    const signalFailed = !s.privateRoom && !s.manual && ['signal', 'recovering'].includes(s.stage);
     stop(); notice(message);
     if (signalFailed) $('manual-pair').open = true;
   }
@@ -110,6 +111,7 @@
     $('room-share').hidden = !session?.host || !!session.manual;
     $('clear-history').disabled = ![...records].some(record => record.done);
     $('create').disabled = !!session;
+    $('private-start').disabled = !!session;
     $('join').disabled = !!session;
     $('join-code').disabled = !!session;
     $('network-settings').disabled = !!session;
@@ -181,7 +183,8 @@
     if (/^https?:/i.test(text)) text = new URL(text).hash.slice(1);
     if (text.startsWith('join=')) text = text.slice(5);
     text = text.toUpperCase().replace(/[\s-]/g, '');
-    if (text.length !== 16 || [...text].some(c => !ALPHABET.includes(c))) throw new Error('请输入完整的 16 位配对码，或粘贴邀请链接。');
+    if (/^BJ[A-HJ-NP-Z2-9]{28}$/.test(text)) return text;
+    if (text.length !== 16 || [...text].some(c => !ALPHABET.includes(c))) throw new Error('请输入完整的配对码，或粘贴邀请链接。');
     return text;
   }
   function iceConfig() {
@@ -257,10 +260,47 @@
     $('pair-actions').hidden = false; $('room').hidden = true;
     $('room-code').textContent = ''; status('尚未连接', message); refresh();
   }
+  async function startPrivate(host, code) {
+    if (session) return;
+    if (!beijing) { notice('请到 https://volodymyr.cn/playground/file-transfer/ 使用跨网邀请。'); return; }
+    const s = {privateRoom:true, host, code, authenticated:false, stage:'private'};
+    session = s; refresh(); notice(''); status('正在连接', '正在联系北京站…');
+    const token = $('owner-token').value.trim();
+    $('owner-token').value = '';
+    const failure = message => { if (session === s) { stop(); notice(message); } };
+    s.timer = setTimeout(() => failure('北京站连接超时，请稍后重试。'), 20000);
+    try {
+      s.key = await crypto.subtle.importKey('raw', encoder.encode(code), {name:'HMAC',hash:'SHA-256'}, false, ['sign','verify']);
+      if (session !== s) return;
+      const conn = FileBridgePrivate.connect({host, code, token, relayOnly:$('force-bridge').checked, failure,
+        waiting() {
+          if (session !== s) return;
+          clearTimeout(s.timer);
+          s.expiry = setTimeout(() => failure('邀请已过期，请重新创建。'), 900000);
+          $('pair-actions').hidden = true; $('room').hidden = false;
+          $('room-code').textContent = formatCode(code);
+          $('room-caption').textContent = '把邀请链接私发给另一台设备。';
+          $('room-help').textContent = '15 分钟内有效，仅限一台设备加入。请勿分享创建口令。';
+          status('等待另一台设备', '跨网邀请已就绪');
+        },
+        pairing() {
+          if (session !== s) return;
+          clearTimeout(s.expiry); clearTimeout(s.timer);
+          s.timer = setTimeout(() => failure('跨网连接超时，请重新创建邀请。'), 25000);
+          status('正在连接', '正在建立加密连接…');
+        }
+      });
+      attach(s, conn);
+    } catch { failure('无法建立跨网邀请，请刷新页面后重试。'); }
+  }
   async function start(host) {
     if (session) return;
     let s;
     try {
+      if (!host) {
+        const requested = readCode($('join-code').value);
+        if (requested.length === 30) return startPrivate(false, requested);
+      }
       if (!['https:', 'http:'].includes(location.protocol) || !window.isSecureContext || !window.Peer || !window.RTCPeerConnection || !crypto.subtle) throw new Error('请使用支持 WebRTC 的浏览器，通过 HTTPS 网站或 localhost 打开本页；不能直接双击 HTML 文件。');
       const config = iceConfig();
       // Each character contributes five random bits (80 bits per room code).
@@ -368,9 +408,9 @@
     s.conn = conn; s.chain = Promise.resolve(); s.challenge = randomHex();
     s.signed = false; s.verified = false; s.remoteReady = false; s.chatEnabled = false;
     // Manual invitations already contain the gathered candidates in the SDP.
-    if (!s.manual) s.releaseCandidates = deferRemoteCandidates(s, conn);
+    if (!s.manual && !s.privateRoom) s.releaseCandidates = deferRemoteCandidates(s, conn);
     notice('');
-    if (!s.manual) { pairingStage(s, 'connecting'); pairingDeadline(s, 60000); }
+    if (!s.manual && !s.privateRoom) { pairingStage(s, 'connecting'); pairingDeadline(s, 60000); }
     conn.on('iceStateChanged', state => { if (session === s && s.conn === conn) diagnose(s, `ice:${state}`); });
     const beginHandshake = () => {
       if (session !== s || s.conn !== conn || s.stage === 'authenticating' || s.authenticated) return;
@@ -405,6 +445,11 @@
     s.stage = 'connected'; diagnose(s, 'connected');
     $('room-caption').textContent = '两台设备已连接'; $('room-help').textContent = '现在双方都可以发送文件。关闭或刷新页面会结束连接。';
     status('已连接', '加密连接已建立 · 正在确认网络路径', true); refresh();
+    if (s.privateRoom) {
+      const route = s.conn.route === 'relay' ? '北京中转' : '设备直连';
+      status('已连接', route + ' · 端到端加密 · 双方均可发送', true);
+      return;
+    }
     try {
       const stats = await s.conn.peerConnection.getStats();
       let pair;
@@ -659,6 +704,11 @@
       notice(link ? '邀请链接已选中，请手动复制后发给另一台设备。' : '配对码已选中，请手动复制。');
     }
   }
+  $('beijing').hidden = !beijing;
+  $('private-create').onsubmit = event => {
+    event.preventDefault();
+    if (beijing && !session) startPrivate(true, FileBridgePrivate.generate());
+  };
   $('create').onclick = () => start(true);
   $('join-form').onsubmit = event => { event.preventDefault(); start(false); };
   $('retry-code').onclick = () => {
