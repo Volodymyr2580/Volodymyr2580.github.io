@@ -58,6 +58,8 @@
 <meta property="og:type" content="profile">
 <meta property="og:image" content="{{ '/images/' | append: site.owner.avatar | absolute_url }}">
 <meta property="og:image:alt" content="{{ site.owner.name | escape }}">
+{% elsif page.guestbook %}
+<meta name="referrer" content="no-referrer">
 {% else %}
 <!-- Google Webfonts -->
 <link href='https://fonts.googleapis.com/css?family=PT+Sans+Narrow:400,700|PT+Serif:400,700,400italic' rel='stylesheet' type='text/css'>

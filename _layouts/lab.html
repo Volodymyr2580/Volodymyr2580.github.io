@@ -4,7 +4,11 @@
 {% include head.html %}
 <link rel="stylesheet" href="{{ '/assets/css/lab-notebook.css?v=20261122' | relative_url }}">
 <link rel="stylesheet" href="{{ '/assets/css/i18n.css?v=20261122' | relative_url }}">
-{% if page.home_profile %}<link rel="stylesheet" href="{{ '/assets/css/home-profile.css?v=20261213' | relative_url }}">{% endif %}
+{% if page.home_profile or page.guestbook %}<link rel="stylesheet" href="{{ '/assets/css/home-profile.css?v=20261213' | relative_url }}">{% endif %}
+{% if page.guestbook %}
+<link rel="stylesheet" href="{{ '/assets/css/guestbook.css?v=20261218' | relative_url }}">
+<script defer src="{{ '/assets/js/guestbook.js?v=20261218' | relative_url }}"></script>
+{% endif %}
 </head>
 
 <body class="lab-notebook" itemscope itemtype="http://schema.org/WebPage">
@@ -16,7 +20,7 @@
       <img class="lab-brand-avatar" src="{{ '/images/favorite-avatar.jpg' | relative_url }}" width="42" height="42" alt="">
       <span>
         <strong>{{ site.owner.name | default: site.title }}</strong>
-        {% unless page.home_profile %}<span data-i18n="{{ page.lab_subtitle | default: 'blue-sky lab notebook' | escape }}">{{ page.lab_subtitle | default: 'blue-sky lab notebook' }}</span>{% endunless %}
+        {% unless page.home_profile or page.guestbook %}<span data-i18n="{{ page.lab_subtitle | default: 'blue-sky lab notebook' | escape }}">{{ page.lab_subtitle | default: 'blue-sky lab notebook' }}</span>{% endunless %}
       </span>
     </a>
     <nav class="lab-nav" aria-label="Primary" data-i18n-aria-label="Primary">
@@ -29,7 +33,7 @@
   </header>
 
   <div class="lab-site-frame">
-    {% unless page.home_profile %}
+    {% unless page.home_profile or page.guestbook %}
     <aside class="lab-author-sidebar" aria-label="Author profile" data-i18n-aria-label="Author profile">
       {% include author-bio.html %}
     </aside>
@@ -45,6 +49,6 @@
   </footer>
 </main>
 
-{% unless page.home_profile %}{% include scripts.html %}{% endunless %}
+{% unless page.home_profile or page.guestbook %}{% include scripts.html %}{% endunless %}
 </body>
 </html>

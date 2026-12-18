@@ -39,6 +39,8 @@ links:
     url: /blogs/
   - title: Playground
     url: /playground/
+  - title: Guestbook
+    url: /guestbook/
 
 # http://en.wikipedia.org/wiki/List_of_tz_database_time_zones
 timezone: Asia/Shanghai

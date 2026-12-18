@@ -1,0 +1,118 @@
+#guestbook [hidden], #guestbook input[hidden] { display: none; }
+#guestbook h1, #guestbook h2 {
+  margin: 0;
+  font: bold clamp(2.25rem, 4vw, 3.25rem)/1.2 var(--serif);
+  letter-spacing: -.025em;
+}
+#guestbook h2 { font-size: 1.55rem; }
+#guestbook p { margin: .65rem 0 0; }
+#guestbook a { color: var(--accent); }
+#guestbook a:hover { text-decoration: underline; }
+.gb-sky {
+  padding: 2rem var(--edge);
+  min-height: 14.5rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  background: #edf7ff url("../images/guestbook.svg") no-repeat right bottom / auto 100%;
+  border-block: 1px solid #d9e8f3;
+}
+.gb-sky p { color: var(--muted); max-width: min(42%, 28rem); font-size: 1.075rem; }
+.gb-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 42fr) minmax(0, 53fr);
+  align-items: start;
+  gap: clamp(2rem, 5vw, 5rem);
+  margin: 2.5rem var(--edge) 0;
+}
+.gb-paper {
+  padding: clamp(1.15rem, 2.3vw, 2rem);
+  background: #f6fafe;
+  border: 1px solid var(--rule);
+  border-radius: .9rem;
+}
+#guestbook label { display: block; margin: 1.15rem 0 .4rem; font-weight: 600; }
+#guestbook small, .gb-access, #guestbook time {
+  font-weight: 400;
+  font-size: .875rem;
+  color: var(--muted);
+}
+#counter { float: right; font-variant-numeric: tabular-nums; }
+#guestbook input:not([type=checkbox]):not([hidden]), #guestbook textarea {
+  display: block;
+  width: 100%;
+  color: var(--ink);
+  background: #fff;
+  border: 1px solid #b7ccdd;
+  border-radius: .5rem;
+  padding: .7rem .875rem;
+  font: inherit;
+  line-height: 1.5;
+}
+#guestbook textarea { resize: vertical; min-height: 6rem; }
+#guestbook #privacy { display: block; margin-top: .45rem; }
+#guestbook .gb-consent {
+  display: flex;
+  gap: .55rem;
+  align-items: start;
+  font-weight: 400;
+  font-size: .92rem;
+  margin-block: 1rem 1.2rem;
+  cursor: pointer;
+}
+#consent { flex: none; margin: .22rem 0 0; width: 1rem; height: 1rem; accent-color: var(--accent); }
+#guestbook button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .45rem;
+  border: 1px solid #b7ccdd;
+  padding: .55rem 1rem;
+  border-radius: .5rem;
+  min-height: 2.75rem;
+  font-family: inherit;
+  font-size: .95rem;
+  font-weight: 600;
+  background: white;
+  color: var(--accent);
+  cursor: pointer;
+}
+#guestbook .gb-primary, #guestbook [aria-pressed=true], #guestbook button:hover {
+  background: var(--accent);
+  color: white;
+  border-color: var(--accent);
+}
+#guestbook .gb-primary:hover { background: #10497b; }
+#guestbook button:disabled { opacity: .6; cursor: wait; }
+#send { width: 100%; }
+#guestbook [role=status] { color: #126650; font-size: .94rem; }
+#guestbook [role=status]:empty { margin: 0; }
+#guestbook .gb-error[role=status] { color: #a83724; }
+.gb-wall { padding-top: .65rem; }
+#guestbook .gb-wall h2 { border-bottom: 1px solid var(--rule); padding-bottom: 1rem; }
+#empty { text-align: center; padding: clamp(2rem, 6vw, 5rem) .5rem; color: var(--muted); }
+#empty strong { display: block; margin-top: 1rem; color: var(--ink); font-size: 1.1rem; }
+#guestbook article { padding: 1.4rem 0; border-bottom: 1px solid var(--rule); overflow-wrap: anywhere; }
+#guestbook article header, .gb-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+#guestbook article header { justify-content: space-between; }
+#guestbook article p { white-space: pre-wrap; }
+.gb-answer { padding: .7rem 1rem; margin-top: 1rem; border-left: 3px solid #8db9dd; background: #f6fafe; }
+.gb-answer strong { color: var(--accent); font-size: .9rem; }
+.gb-access { margin: 1rem var(--edge); text-align: right; }
+#owner { width: min(46rem, 90%); margin: 2rem auto 5rem; }
+#guestbook #owner h1 { margin-block: 1.5rem; }
+.gb-actions, #more, #older, #login button { margin-top: 1rem; }
+@media (max-width: 78rem) {
+  .gb-sky { background-size: 65% auto; }
+}
+@media (max-width: 48rem) {
+  .gb-sky { min-height: 10rem; padding-block: 1.4rem; }
+  .gb-sky p { max-width: 55%; font-size: .95rem; }
+  .gb-columns { grid-template-columns: minmax(0, 1fr); margin-top: 1.4rem; }
+  .gb-wall { padding: 0; }
+}
+@media (max-width: 34rem) {
+  .gb-sky { background-size: 86% auto; padding-bottom: 19vw; }
+  .gb-sky p { max-width: 100%; }
+  .lab-topbar .lab-nav:lang(en) { justify-content: center; column-gap: 1rem; }
+}
