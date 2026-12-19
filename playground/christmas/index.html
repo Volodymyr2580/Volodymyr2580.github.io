@@ -8,12 +8,12 @@
   <title>Volodymyr's Christmas Gift · Playground</title>
   <link rel="icon" href="postmark.svg" type="image/svg+xml">
   <meta name="referrer" content="no-referrer">
-  <link rel="stylesheet" href="style.css?v=20261214g">
+  <link rel="stylesheet" href="style.css?v=20261219a">
   <link rel="stylesheet" href="chapters.css?v=20261214e">
   <script defer src="stream.js?v=20261214g"></script>
   <script defer src="chapters.js?v=20261214g"></script>
   <script defer src="try/letter.js?v=20261214c"></script>
-  <script defer src="app.js?v=20261214e"></script>
+  <script defer src="app.js?v=20261219a"></script>
 </head>
 <body>
   <main class="scene">
@@ -336,6 +336,40 @@
           <button id="replay-writing" class="letter-action" type="button" hidden>↺ Replay writing</button>
         </div>
       </footer>
+      <section class="reply-paper" id="reply-paper" lang="zh-CN" aria-labelledby="reply-title" hidden>
+        <div class="reply-heading">
+          <div>
+            <h4 id="reply-title">给文哲回信</h4>
+            <p>读到这里，有什么想对我说的吗？</p>
+          </div>
+          <svg class="reply-stamp" viewBox="0 0 86 72" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <g transform="rotate(9 53 35)">
+              <rect x="32" y="6" width="46" height="57" rx="1" stroke-width="3" stroke-dasharray="1 4"/>
+              <path d="M36 10h38v49H36z"/>
+              <path d="m55 15 1.4 3 3.5.3-2.7 2.3.8 3.2-3-1.7-3 1.7.8-3.2-2.7-2.3 3.5-.3z" fill="currentColor"/>
+              <path d="m55 25-8 10h4l-8 9h6l-8 8h28l-8-8h6l-8-9h4zM55 52v4" stroke-width="1.6"/>
+              <path d="M42 23h2m-1-1v2m22 4h3m-1.5-1.5v3"/>
+            </g>
+            <path d="M3 43q9-6 19 0t21 0M3 48q9-6 19 0t21 0M3 53q9-6 19 0t21 0" opacity=".65"/>
+          </svg>
+        </div>
+        <form id="reply-form" autocomplete="off" method="post">
+          <label class="reply-name" for="reply-name">署名
+            <input id="reply-name" maxlength="32" placeholder="选填，留空也可以" dir="auto">
+          </label>
+          <label for="reply-body" class="sr-only">回信正文</label>
+          <textarea id="reply-body" rows="5" maxlength="600" required placeholder="写几句想说的话……" dir="auto" aria-describedby="reply-notice reply-count"></textarea>
+          <p id="reply-notice">回信只给我看，不会公开。我会在后台和每周邮件里收到你的署名、正文和时间。</p>
+          <div class="reply-actions">
+            <span id="reply-count">0 / 600</span>
+            <button type="submit" disabled>
+              <svg width="19" height="16" viewBox="0 0 22 17" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="1" y="1" width="20" height="15" rx="2"/><path d="m2 3 9 7 9-7"/></svg>
+              <span>寄出回信</span>
+            </button>
+          </div>
+        </form>
+        <p id="reply-status" role="status"></p>
+      </section>
       </article>
       <div class="letter-floating-bar" aria-live="polite">
         <span id="scroll-hint" class="scroll-hint" hidden>↓ Scroll to read more</span>

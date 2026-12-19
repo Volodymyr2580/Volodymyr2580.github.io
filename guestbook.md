@@ -67,6 +67,7 @@ comments: false
         <button data-filter="pending"><span data-zh="待审核">Pending</span> <span></span></button>
         <button data-filter="published"><span data-zh="已公开">Published</span> <span></span></button>
         <button data-filter="hidden"><span data-zh="已隐藏">Hidden</span> <span></span></button>
+        <button data-filter="christmas"><span data-zh="圣诞回信">Christmas replies</span> <span></span></button>
         <button id="refresh" data-zh="刷新">Refresh</button>
         <button id="logout" data-zh="退出">Sign out</button>
       </div>

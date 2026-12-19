@@ -183,7 +183,7 @@
     const slotPlain = await decryptBlob(encKey, macKey, b64ToBytes(slot.payload));
     const slotInfo = JSON.parse(new TextDecoder().decode(slotPlain));
     async function readPacket(signal) {
-      const res = await fetch(slotInfo.letterFile, { signal, priority: deferVideo && slotInfo.message ? 'low' : 'auto' });
+      const res = await fetch(slotInfo.letterFile, { signal, cache: 'no-store', priority: deferVideo && slotInfo.message ? 'low' : 'auto' });
       if (!res.ok) throw new Error('Failed to load encrypted letter.');
       const key = b64ToBytes(slotInfo.letterKeyB64);
       const plain = await decryptBlob(key.slice(0, 32), key.slice(32), new Uint8Array(await res.arrayBuffer()));
@@ -192,10 +192,12 @@
     if (deferVideo && slotInfo.message) {
       return {
         ...slotInfo.message,
+        replyTicket: slotInfo.replyTicket,
         video: slotInfo.hasVideo ? { resolve: async signal => (await readPacket(signal)).video } : null,
       };
     }
-    return readPacket();
+    const { video, ...message } = await readPacket();
+    return { ...message, replyTicket: slotInfo.replyTicket, video };
   }
 
   function syncBgmUi(playing) {
@@ -365,6 +367,78 @@
     }
   }
 
+  const replyPaper = pick('reply-paper');
+  const replyForm = pick('reply-form');
+  const replyName = pick('reply-name');
+  const replyBody = pick('reply-body');
+  const replyButton = replyForm.querySelector('button');
+  const replyStatus = pick('reply-status');
+  let replyTicket = '';
+  let sending = null;
+
+  function setSending(active) {
+    replyName.disabled = replyBody.disabled = replyButton.disabled = active;
+    replyButton.querySelector('span').textContent = active ? '投递中…' : '寄出回信';
+  }
+
+  function resetReply(ticket = '') {
+    sending?.abort();
+    sending = null;
+    replyTicket = ticket;
+    replyPaper.hidden = true;
+    replyForm.hidden = false;
+    replyForm.reset();
+    setSending(false);
+    replyStatus.textContent = '';
+    pick('reply-count').textContent = '0 / 600';
+  }
+
+  replyForm.addEventListener('input', () => {
+    pick('reply-count').textContent = replyBody.value.length + ' / 600';
+    replyStatus.textContent = '';
+  });
+  replyForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (sending || !replyTicket || replyPaper.hidden || replyForm.hidden || !mail.open) return;
+    const body = replyBody.value.trim();
+    if (!body) {
+      replyStatus.textContent = '写点什么再寄出吧。';
+      replyBody.focus();
+      return;
+    }
+    const request = new AbortController();
+    sending = request;
+    const timer = setTimeout(() => request.abort(), 15000);
+    setSending(true);
+    replyStatus.textContent = '';
+    try {
+      const response = await fetch('https://volodymyr.cn/api/guestbook/christmas', {
+        method: 'POST', credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer',
+        headers: { 'Content-Type': 'application/json' }, signal: request.signal,
+        body: JSON.stringify({ ticket: replyTicket, private: true, nickname: replyName.value.trim(), body }),
+      });
+      if (!response.ok) throw response;
+      const receipt = await response.json();
+      if (sending !== request) return;
+      if (!receipt.private || !receipt.accepted) throw response;
+      replyForm.reset();
+      replyForm.hidden = true;
+      replyStatus.textContent = '回信已寄到我的私人信箱。谢谢你，圣诞快乐！';
+    } catch (error) {
+      if (sending !== request) return;
+      replyStatus.textContent = error.status === 429 ? '投递太快了，请稍等一分钟再试。'
+        : error.status === 400 ? '请检查署名和正文，去掉空白或特殊控制字符。'
+        : '暂时无法确认投递结果。内容还在，请稍后重试。';
+    } finally {
+      clearTimeout(timer);
+      if (sending === request) {
+        sending = null;
+        setSending(false);
+        requestAnimationFrame(updateScrollHint);
+      }
+    }
+  });
+
   function prepareLetterContent(letterData) {
     const chars = [];
     greeting.replaceChildren();
@@ -407,6 +481,7 @@
   }
 
   function revealFootnote() {
+    replyPaper.hidden = !replyTicket;
     if (!letterFootnote || !letterFootnote.textContent) return;
     letterFootnote.hidden = false;
     requestAnimationFrame(() => {
@@ -704,6 +779,7 @@
   }
 
   function startQuillWriting(initialDelay = 140) {
+    replyPaper.hidden = true;
     stopWriting();
     for (const item of writeChars) {
       item.el.classList.remove('is-written');
@@ -807,6 +883,7 @@
       pickupDialog.close();
     }
     pick('envelope-recipient').textContent = letterData.envelopeRecipient || 'For You';
+    resetReply(trialMode ? '' : letterData.replyTicket);
     writeChars = prepareLetterContent(letterData);
     prepareVideoAttachment(letterData.video);
 
@@ -933,6 +1010,7 @@
   }
 
   mail.addEventListener('close', () => {
+    resetReply();
     delivery?.cancel();
     delivery = undefined;
     if (pickupDialog.open) pickupDialog.close();

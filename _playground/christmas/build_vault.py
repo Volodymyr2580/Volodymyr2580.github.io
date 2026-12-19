@@ -146,10 +146,27 @@ def save_private(path: Path, data: dict) -> None:
     Path(f.name).replace(path)
 
 
+def reply_settings():
+    """Optional, private delivery settings. Never reuse an invitation or admin key here."""
+    path = PRIVATE_DIR / ".reply-settings.json"
+    if not path.exists():
+        return {}, set()
+    data = json.loads(path.read_text(encoding="utf-8"))
+    ticket = data["replyTicket"]
+    if not re.fullmatch(r"[A-Za-z0-9_-]{43}", ticket):
+        raise ValueError("Invalid private reply ticket")
+    return {"replyTicket": ticket}, set(data.get("localCopies", []))
+
+
+def letter_files():
+    _, local = reply_settings()
+    return sorted(p for p in LETTERS_DIR.glob("*.md") if p.name not in local)
+
+
 def issue_keys(use_existing: bool = False) -> None:
     """Issue once per enabled letter. Rebuilding must never invalidate an invitation."""
     issued = json.loads(KEYS_FILE.read_text(encoding="utf-8")) if KEYS_FILE.exists() else {}
-    for path in sorted(LETTERS_DIR.glob("*.md")):
+    for path in letter_files():
         item = parse_markdown_letter(path)
         if not item["enabled"] or item["id"] in issued:
             continue
@@ -224,7 +241,8 @@ def build(vault: Path) -> int:
     default_video_src = str(config.get("defaultVideo", "")).strip()
     default_video_caption = str(config.get("defaultVideoCaption", "")).strip()
 
-    md_files = sorted(LETTERS_DIR.glob("*.md"))
+    reply, _ = reply_settings()
+    md_files = letter_files()
     if not md_files:
         print(f"Warning: no .md files found in {LETTERS_DIR}.")
 
@@ -314,6 +332,7 @@ def build(vault: Path) -> int:
                 "letterKeyB64": base64.b64encode(l_enc + l_mac).decode("ascii"),
                 "message": {k: v for k, v in letter_payload.items() if k != "video"},
                 "hasVideo": video_entry is not None,
+                **reply,
             },
             ensure_ascii=False,
         ).encode("utf-8")

@@ -1190,3 +1190,71 @@ h1 {
   .letter-floating-bar { gap: .25rem; }
   .scroll-hint, .letter-float-skip { padding-inline: .45rem; }
 }
+
+/* A private return postcard, revealed together with the finished letter. */
+.reply-paper {
+  position: relative;
+  margin-block-start: 2rem;
+  padding: clamp(1rem, 4.5vw, 1.75rem);
+  color: #432f25;
+  background: #fffaeb99;
+  border: 1px solid #91503950;
+  border-radius: .32rem;
+  box-shadow: 0 5px 14px #672d1710;
+  font: 400 .94rem/1.65 var(--serif);
+  letter-spacing: normal;
+  text-shadow: none;
+}
+.reply-paper::before {
+  content: "";
+  display: block;
+  position: absolute;
+  inset: 0 0 auto;
+  height: 4px;
+  background: repeating-linear-gradient(118deg,#933b30 0 12px,transparent 12px 19px,#456455 19px 31px,transparent 31px 38px);
+  opacity: .75;
+}
+.reply-heading, .reply-actions, .reply-name { display: flex; align-items: center; gap: .65rem; }
+.reply-heading, .reply-actions { justify-content: space-between; }
+.reply-paper h4 { margin: 0; color: var(--wax); font: 400 clamp(1.55rem,4vw,2rem)/1.35 var(--hand); }
+.reply-paper p { margin: .35rem 0 0; }
+.reply-stamp { color: #874030; width: 23%; max-width: 5.35rem; flex: none; }
+.reply-name { margin: 1rem 0 .65rem; white-space: nowrap; }
+.reply-paper input, .reply-paper textarea {
+  min-width: 0;
+  width: 100%;
+  color: inherit;
+  border-radius: 0;
+  border: 0;
+  background: transparent;
+  padding: 0 .2rem;
+  font: 400 1rem/2rem var(--serif);
+}
+.reply-paper input { border-bottom: 1px solid #754d3655; }
+.reply-paper textarea {
+  display: block;
+  resize: vertical;
+  min-height: 8rem;
+  background: repeating-linear-gradient(transparent 0 calc(2rem - 1px),#754d363d calc(2rem - 1px) 2rem);
+}
+.reply-paper ::placeholder { color: #786457; opacity: 1; }
+.reply-paper :focus-visible { outline: 2px solid var(--wax); outline-offset: 3px; }
+.reply-paper #reply-notice, .reply-actions { color: #6d5444; font: 400 .8rem/1.6 var(--sans); margin-top: .9rem; }
+.reply-actions { flex-wrap: wrap; }
+.reply-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: .48rem;
+  border: none;
+  border-radius: 2rem;
+  padding: .62rem 1.2rem;
+  min-height: 44px;
+  background: var(--wax);
+  color: #fff9e9;
+  font: 500 .95rem/1.4 var(--serif);
+}
+.reply-actions button:hover { background: #69261f; }
+.reply-actions button:disabled { opacity: .65; cursor: wait; }
+#reply-status:empty { margin: 0; }
+#reply-status:not(:empty) { margin-top: 1rem; color: var(--wax); }
+#reply-form[hidden] + #reply-status { color: #305442; }

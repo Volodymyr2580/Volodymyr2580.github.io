@@ -72,7 +72,9 @@
     const date = new Date(item.created * 1000).toISOString().slice(0, 10);
     append(header, 'time', date).dateTime = date;
     append(article, 'p', item.body);
-    if (privateView) {
+    if (privateView && item.status === 'christmas') {
+      say(append(article, 'small'), 'Private Christmas reply · Only you can see this', '圣诞回信 · 仅你可见');
+    } else if (privateView) {
       controls(article, item);
     } else if (item.reply) {
       const answer = append(article, 'div');
