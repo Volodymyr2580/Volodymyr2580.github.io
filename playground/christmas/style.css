@@ -1152,11 +1152,19 @@ h1 {
 @media (max-width: 720px) and (orientation: portrait) {
   .scene {
     display: block;
-    min-block-size: max(100vh, 44.7rem, 175vw);
-    min-block-size: max(100svh, 44.7rem, 175vw);
-    padding: clamp(4.75rem, 8.7svh, 6.5rem) clamp(1.05rem, 7.15vw, 3rem) 17rem;
+    min-block-size: 100vh;
+    min-block-size: 100svh;
+    min-block-size: 100dvh;
+    padding: 4.75rem clamp(1.05rem, 7.15vw, 3rem) 0;
+    padding-block-start: clamp(4.75rem, 8.7svh, 6.5rem);
   }
-  .scene-art img { object-position: center top; }
+  /* Crop the sky, keeping the mailbox and the image rect used by artPoint() together. */
+  .scene-art img {
+    inset-block-start: auto;
+    block-size: auto;
+    min-block-size: 100%;
+    object-position: center top;
+  }
   .shade { background: linear-gradient(#07152633, transparent 56%); }
   .topline { padding: .65rem clamp(1rem, 5.4vw, 2.5rem); }
   .backlink { font-size: 1.15rem; }
@@ -1166,6 +1174,14 @@ h1 {
   h1 { font-size: clamp(2.35rem, 10.75vw, 4.4rem); }
   .subtitle { margin-block-start: .73rem; }
   .lantern { inline-size: clamp(3.25rem, 19vw, 8rem); }
+}
+
+@media (max-width: 720px) and (orientation: portrait) and (min-aspect-ratio: 3/5) {
+  .scene { padding-block-start: 4rem; }
+  .topline { padding-block: .35rem; }
+  .hero .eyebrow, .subtitle, .tree-link { margin-block: .32rem; }
+  h1 { font-size: min(9.5vw, 6.5vh); }
+  .shade { background: linear-gradient(#071526cc, #07152666 42%, transparent 68%); }
 }
 
 @media (orientation: landscape) and (max-height: 36rem) {
