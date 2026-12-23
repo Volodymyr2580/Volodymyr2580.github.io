@@ -451,13 +451,25 @@
     "en": "Project",
     "zh-CN": "项目"
   },
-  "Early Project": {
-    "en": "Early Project",
-    "zh-CN": "早期项目"
+  "publications.projects": {
+    "en": "Team Projects",
+    "zh-CN": "团队项目"
   },
-  "Project outputs will be organized here.": {
-    "en": "Project outputs will be organized here.",
-    "zh-CN": "项目成果将在这里整理。"
+  "publications.spbench.title": {
+    "en": "SPBench · Seismic Processing Benchmark",
+    "zh-CN": "SPBench · 地震数据处理基准平台"
+  },
+  "publications.spbench.description": {
+    "en": "GeoBrain’s SeismicBench platform compares seismic data processing methods on shared datasets.",
+    "zh-CN": "GeoBrain 团队开发的 SeismicBench 平台使用统一的数据集，评测和比较不同地震数据处理方法的性能。"
+  },
+  "publications.spbench.role": {
+    "en": "I worked on the random noise suppression task as a team member. I am not a listed author of the SPBench paper.",
+    "zh-CN": "我作为团队成员参与了随机噪声压制任务，未在 SPBench 论文中署名。"
+  },
+  "publications.projectLink": {
+    "en": "Project site →",
+    "zh-CN": "项目主页 →"
   },
   "Draft": {
     "en": "Draft",
@@ -1163,9 +1175,9 @@
     "en": "Step into a snowy little post office to pick up a Christmas letter written for you.",
     "zh-CN": "走进雪夜里的小邮局，领取一封写给你的圣诞来信。"
   },
-  "This page collects formal academic outputs. Essays and study notes are available in Blogs.": {
-    "en": "This page collects formal academic outputs. Essays and study notes are available in Blogs.",
-    "zh-CN": "本页汇集正式学术成果，随笔与学习笔记请见博客。"
+  "publications.intro": {
+    "en": "Research projects and publications. Essays and study notes are available in Blogs.",
+    "zh-CN": "这里记录我参与的科研项目和发表的论文。随笔与学习笔记请见博客。"
   },
   "PhD student (2026 cohort), School of Earth and Space Sciences, Peking University.": {
     "en": "PhD student (2026 cohort), School of Earth and Space Sciences, Peking University.",
