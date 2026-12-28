@@ -1,0 +1,910 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src blob: data:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="description" content="在浏览器里整理年度相册，为照片添加字幕和笔记，试播并导出原图、剪辑清单和 SRT 字幕。">
+<title>拾光 · 相册整理 | Playground</title>
+<style>
+:root{--paper:#f8f6ef;--ink:#283932;--muted:#69736c;--edge:#dcded4;--rust:#ab472b;--green:#214f43;--serif:Georgia,"Songti SC","Noto Serif CJK SC",SimSun,serif;color:var(--ink);background:var(--paper);font:15px/1.6 "Segoe UI","Microsoft YaHei",sans-serif}
+*{box-sizing:border-box}
+body,h1,h2,p,figure{margin:0}
+[hidden]{display:none!important}
+button,input,textarea,select{font:inherit;color:inherit}
+button,select{cursor:pointer}
+button{border:0;background:transparent;display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:9px;padding:9px 14px;line-height:1.45;font-weight:500;transition:background .15s,color .15s}
+button:hover{background:#2839320c}
+button:disabled{opacity:.36;cursor:default}
+:focus-visible{outline:3px solid #d87c4c;outline-offset:3px}
+svg{flex:none}
+.icon{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
+.primary{background:var(--green);color:#fff}
+.primary:hover{background:#153a31}
+.outline{border:1px solid #c8cfc4;background:#fff9}
+.small{font-size:13px}
+.light{color:var(--muted)}
+.row{display:flex;align-items:center;gap:12px}
+.between{justify-content:space-between}
+.wrap{margin:auto;width:min(92%,1260px)}
+header{border-bottom:1px solid var(--edge)}
+header .wrap{height:78px}
+.brand{font:700 24px var(--serif);letter-spacing:.06em;gap:10px}
+.brand svg{width:35px;color:var(--green)}
+.return{display:inline-flex;align-items:center;gap:4px;padding:8px 0;color:var(--green);font-size:14px;text-decoration:none}
+.return:hover{text-decoration:underline;text-underline-offset:4px}
+@media(max-width:540px){.return span{display:none}.return{padding-right:4px}.identity{gap:4px}}
+.brand span{font:500 12px/1.3 Georgia;letter-spacing:.19em;border-left:1px solid #c9c9be;padding:2px 0 2px 17px;margin-left:6px}
+#state{gap:6px;font-size:13px;color:#52675b}
+#state svg,.small .icon{width:16px;height:16px}
+#state.error{color:var(--rust)}
+#tools{gap:17px}
+#landing{max-width:1120px;margin:clamp(36px,8vh,110px) auto 0}
+.cover{position:relative;display:grid;grid-template-columns:1fr 1.17fr;align-items:center;padding:5% 5% 5% 7%;min-height:465px;background:#efede2;border-radius:19px;isolation:isolate;overflow:hidden}
+.cover:before{content:"";position:absolute;inset:13px;border-radius:12px;border:1px dashed #b5b8a8;z-index:-1}
+.cover:after{content:"";position:absolute;inset:0;opacity:.075;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 160 160' width='160' height='160' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath fill='%23000' filter='url(%23g)' d='M0 0h160v160H0z'/%3E%3C/svg%3E");z-index:-1}
+.kicker{display:flex;align-items:center;gap:12px;font:600 11px/1.3 "Segoe UI",sans-serif;letter-spacing:.21em;color:var(--rust)}
+.kicker:before{content:"";width:32px;height:1px;background:currentColor}
+h1{font:600 clamp(46px,5.5vw,76px)/1.24 var(--serif);letter-spacing:-.045em;margin:20px 0 14px}
+h1 em{font:italic 1.15em/1 Georgia;color:var(--rust);letter-spacing:-.055em}
+.intro{font-size:16px;color:#555f55;line-height:1.9}
+#choose{padding:14px 28px;font-size:17px;gap:10px;border-radius:10px}
+.actions{margin:34px 0 13px;gap:17px}
+.postcard{width:100%;display:block;pointer-events:none;transform:rotate(1deg)}
+.foot{margin:20px 4px;gap:12px;flex-wrap:wrap}
+.foot .row{gap:6px}
+.textLink{padding:5px 0;font-size:14px;color:var(--green);text-underline-offset:5px}
+.textLink:hover{background:none;text-decoration:underline}
+#workspace{padding:23px 0 35px}
+#heading{margin-bottom:17px}
+h2{font:600 26px/1.4 var(--serif);letter-spacing:-.02em}
+#stats{font-size:14px;color:var(--muted)}
+#desk{display:grid;grid-template-columns:minmax(0,1.72fr) minmax(355px,1fr);gap:20px}
+#viewer{position:relative;border-radius:15px;overflow:hidden;background:#202421;color:white;min-height:clamp(425px,56vh,730px)}
+#viewer img,#screen img{position:absolute;width:100%;height:100%;object-fit:contain}
+#caption,#movieText{position:absolute;bottom:9%;left:6%;right:6%;text-align:center;white-space:pre-line;overflow-wrap:anywhere;font-size:clamp(16px,1.5vw,24px);font-weight:500;text-shadow:0 1px 5px #000,0 1px 14px #000,0 0 3px #000;pointer-events:none;max-height:75%;overflow:auto}
+#viewer button,#screen button{color:white;background:#181d1c91;border-radius:50%;padding:10px}
+#viewer button:hover,#screen button:hover{background:#111b}
+#prev,#next{position:absolute;top:50%;transform:translateY(-50%)}
+#prev{left:13px}#next{right:13px}
+#count{position:absolute;top:15px;left:17px;font:13px/1.6 Consolas,monospace;background:#171a19ab;border-radius:5px;padding:3px 9px;letter-spacing:.04em}
+#zoom{position:absolute;top:12px;right:12px}
+#editor{background:#fffef9;border:1px solid var(--edge);border-radius:15px;padding:19px 23px;display:flex;flex-direction:column;gap:14px;min-width:0}
+#filename{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:14px Consolas,monospace;color:var(--muted)}
+#remove{padding:5px;flex:none}
+#remove:hover{color:var(--rust)}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+label{font-size:14px;font-weight:600;min-width:0;display:block}
+input,textarea,select{background:#faf9f4;font-size:14px;padding:9px 11px;border:1px solid var(--edge);border-radius:8px;line-height:1.55;min-width:0;max-width:100%;font-weight:400}
+input,textarea{display:block;width:100%;margin-top:6px;resize:vertical}
+input[type=date]{min-height:42px;padding:8px}
+::placeholder{color:#858c84}
+#editor .light{font-weight:400}
+#notesLabel{display:flex;flex-direction:column;flex:1}
+#note{flex:1;min-height:78px}
+.endEdit{border-top:1px solid var(--edge);padding-top:13px}
+#duration{width:63px;margin:0;padding:7px}
+.endEdit label{display:flex;align-items:center;gap:6px}
+#sequence{margin:20px 0 7px;flex-wrap:wrap;gap:7px}
+#sequence .row{gap:5px}
+#sequence button{padding:7px 9px;font-size:13px}
+#sequence select{padding:6px 8px;font-size:13px}
+#strip{display:flex;gap:10px;overflow-x:auto;padding:6px 3px 12px;scrollbar-width:thin}
+#strip button{width:100px;height:78px;position:relative;flex:none;padding:0;background:#e5e5de;border-radius:7px}
+#strip img{width:100%;height:100%;object-fit:cover;pointer-events:none;border-radius:inherit}
+#strip span,#strip i{position:absolute;pointer-events:none}
+#strip span{bottom:3px;left:4px;font:12px/1.3 Consolas,monospace;color:white;background:#161616a3;padding:1px 5px;border-radius:4px}
+#strip i{right:5px;top:5px;background:#fff;width:15px;height:15px;color:var(--green);border-radius:50%;font:700 11px/15px sans-serif}
+#strip .active{outline:3px solid var(--rust);outline-offset:2px}
+#strip .target{box-shadow:-5px 0 var(--green)}
+#strip #more{background:transparent;border:1px dashed #a6aea4}
+#drop{position:fixed;inset:10px;background:#f8f6eff5;z-index:8;display:grid;place-items:center;border:3px dashed var(--green);border-radius:20px;pointer-events:none;font-size:24px}
+dialog{border:1px solid var(--edge);border-radius:16px;padding:26px;width:min(92%,460px);color:var(--ink);background:#fffef9}
+dialog::backdrop{background:#151f1bbb}
+dialog h2{font-size:23px}
+dialog p{margin:11px 0 20px}
+dialog .choice{width:100%;justify-content:flex-start;gap:15px;text-align:left;padding:15px;margin-bottom:10px}
+.choice small{display:block;font-weight:400;margin-top:3px;opacity:.85}
+#single{display:flex;gap:8px}
+#single button{flex:1;padding:10px 4px}
+#screen{position:fixed;inset:0;background:#101110;color:white;z-index:5}
+#movieText{font-size:clamp(18px,2.2vw,40px);bottom:12%}
+#player{position:absolute;bottom:0;width:100%;padding:14px 4%;background:linear-gradient(transparent,#000b)}
+#closeScreen{position:absolute;right:18px;top:18px}
+#toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);max-width:94%;width:max-content;background:#223931;color:white;padding:12px 20px;box-shadow:0 3px 20px #0002;z-index:10;border-radius:10px;font-size:14px;white-space:pre-line;overflow-wrap:anywhere;max-height:45vh;overflow:auto}
+#toast button{padding:0 0 0 12px}
+@media(max-width:960px){
+ .cover{padding:6%;grid-template-columns:1.05fr 1fr;min-height:385px}
+ .actions{gap:10px}.actions span{font-size:13px}
+ #desk{gap:13px;grid-template-columns:minmax(0,1fr) 330px}
+ #editor{padding:15px;gap:10px}
+ #heading>div{gap:9px}
+ .fields{gap:8px}
+}
+@media(max-width:760px){
+ header .wrap{height:64px}.brand{font-size:20px;gap:6px}.brand svg{width:30px}.brand span,.wide{display:none}
+ #tools{gap:9px}#state{font-size:12px}#export{padding:8px 10px;font-size:13px}
+ #landing{margin:21px auto 0}
+ .cover{display:flex;flex-direction:column-reverse;text-align:center;padding:6% 5% 10%;min-height:0}
+ .postcard{width:min(88%,390px);max-height:34vh;margin-bottom:4px}
+ .kicker,.actions{justify-content:center}.kicker:after{content:"";width:32px;height:1px;background:currentColor}
+ h1{margin:12px 0;font-size:48px}.intro{font-size:14px}.actions{margin:20px 0 9px}
+ .foot{flex-direction:column;gap:6px;margin:15px auto;text-align:center;font-size:12px}
+ #workspace{padding-top:14px}#heading{margin-bottom:10px}
+ #heading>div:first-child{display:block}h2{font-size:20px}
+ #stats{display:block;font-size:12px;margin-top:2px}#heading button{font-size:13px;padding:7px 9px}
+ #desk{display:flex;flex-direction:column}#viewer{min-height:0;height:38vh;min-block-size:235px}
+ #editor{gap:12px}#note{min-height:66px}#caption{bottom:6%}
+ #sequence{margin-top:13px}#strip button{width:75px;height:61px}
+ #strip{gap:9px}
+ #sequence .light{display:none}
+}
+@media(max-width:375px){
+ #state .icon,#heading button svg{display:none}.fields{grid-template-columns:1.15fr 1fr}
+ #editor{padding:12px}.endEdit{gap:4px}.endEdit button{padding:9px}
+}
+</style>
+</head>
+<body>
+<header><div class="wrap row between">
+  <div class="row identity">
+  <a class="return" href="../" aria-label="返回 Playground" title="返回 Playground"><i data-icon="prev"></i><span>Playground</span></a>
+  <div class="brand row">
+    <svg viewBox="0 0 40 40" fill="none" aria-hidden="true"><rect x="2" y="5" width="36" height="30" rx="8" fill="currentColor"/><circle cx="20" cy="20" r="8.5" stroke="#f8f6ef" stroke-width="2"/><circle cx="20" cy="20" r="4.8" fill="#edaa68"/><path d="M7 11h4m-4 6h2m-2 6h2m-2 6h4m18-18h4m-2 6h2m-2 6h2m-4 6h4" stroke="#f8f6ef" stroke-width="2" stroke-linecap="round"/></svg>
+    拾光<span>PHOTO JOURNAL</span>
+  </div>
+  </div>
+  <div class="row" id="tools">
+    <span class="row" id="state" role="status"><i data-icon="lock"></i><span id="saveText">仅保存在本机</span></span>
+    <button class="primary" id="export" hidden><i data-icon="download"></i>导出<span class="wide">素材</span></button>
+  </div>
+</div></header>
+<main class="wrap">
+<noscript>请启用 JavaScript，再打开相册整理工具。</noscript>
+<section id="landing" hidden>
+  <div class="cover">
+    <div>
+      <div class="kicker">A YEAR IN FRAMES</div>
+      <h1>我的 <em>2026</em></h1>
+      <p class="intro">选几张照片，写下那天的故事。<br>留给年末的那支短片。</p>
+      <div class="actions row"><button class="primary" id="choose"><i data-icon="photo"></i>选择照片</button><span class="light wide">或拖到这里</span></div>
+      <p class="light small">支持批量添加 JPG、PNG、WebP 等照片</p>
+    </div>
+    <svg class="postcard" viewBox="0 0 530 430" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <filter id="shadow" x="-25%" y="-25%" width="160%" height="165%"><feDropShadow dx="1" dy="7" stdDeviation="8" flood-color="#4b3925" flood-opacity=".23"/></filter>
+        <pattern id="perfs" width="16" height="11" patternUnits="userSpaceOnUse"><rect x="2" y="2" width="10" height="7" rx="1.6" fill="#efede2"/></pattern>
+        <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#8eb9bb"/><stop offset=".48" stop-color="#f8d9a5"/><stop offset="1" stop-color="#f6b57c"/></linearGradient>
+        <path id="fir" d="M0 0l-6 23 3-2-7 14 6-2-10 17 8-3-12 20 14-5v13h8V62l14 5-12-20 8 3-10-17 6 2-7-14 3 2Z"/>
+        <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".65" numOctaves="3" stitchTiles="stitch"/></filter>
+        <clipPath id="scene"><rect width="286" height="244"/></clipPath>
+      </defs>
+      <g transform="translate(88 119) rotate(-16 150 120)" filter="url(#shadow)">
+        <rect width="294" height="260" fill="#fffaf0"/>
+        <rect x="12" y="12" width="270" height="209" fill="#d99365"/>
+        <path fill="#eeb978" d="M12 22l132 56L12 130Z"/><path fill="#97583e" d="M12 132q33-23 90-3l180-68v160H12Z"/>
+        <path fill="#503d34" d="M12 155l97-36 98 80 75-15v37H12Z"/>
+      </g>
+      <g transform="translate(287 41) rotate(22 98 139)">
+        <rect width="176" height="302" rx="2" fill="#33332c"/>
+        <path fill="url(#perfs)" d="M0 0h176v11H0zM0 286h176v11H0z"/>
+        <path fill="#d89c59" d="M11 21h153v115H11z"/><path fill="#bd5f3c" d="M11 93l90-27 63 39v31H11Z"/>
+        <path fill="#79908b" d="M11 151h153v120H11z"/><circle cx="121" cy="190" r="24" fill="#f2d5a2"/>
+        <path fill="#385351" d="M11 180l153 73v18H11z"/>
+      </g>
+      <g transform="translate(113 52) rotate(7 159 158)">
+        <rect width="316" height="320" rx="2" fill="#fffdf4" filter="url(#shadow)"/>
+        <g transform="translate(15 15)" clip-path="url(#scene)">
+          <rect width="286" height="244" fill="url(#sky)"/>
+          <circle cx="183" cy="83" r="37" fill="#fcf3c6"/>
+          <path fill="#fff2cc" opacity=".74" d="M1 55q33-4 46-1 15-16 35-1l43 4H1m91 16q15-4 32-3 6-5 23 1l17 3H92M204 43l25-3q14-9 30 0l35 3Z"/>
+          <path d="M0 106L48 83l18 6 42-33 28 33 18-8 39 31 47-32 52 18v60H0Z" fill="#9faba0"/>
+          <path d="M81 78l27-22 28 33-19-12-6 3-6-13-7 10-4-3Z" fill="#ffecd1"/>
+          <path d="M0 83l29 8 48 33 42-14 67 24 39-29 61-30v95H0Z" fill="#598587"/>
+          <path d="M0 110l53 16 42 5 50 16 54-11 42-14 45-23v70H0Z" fill="#346465"/>
+          <path fill="#98bbac" d="M0 147h286v97H0z"/>
+          <path fill="#fce6b2" d="M20 148h236l-80 4 39 3-63 3 49 2-12 3 34 1-115 3 64-5-53-3 32-5ZM150 174l71-3-29 5 16 3h-55l33-3Zm8 10h34l-14 4zm-66 11 78-4-16 5z"/>
+          <path fill="#4a8985" d="M0 156l121 12-91 8 92 3-45 9 60 2-137 20zm286-4-84 7 60 3-42 9 29 2-27 9 64 14Z"/>
+          <g fill="#204844">
+            <path d="M0 120l117 46 30 8-147 4zm286-5-95 37 95 1Z"/>
+            <use href="#fir" transform="translate(13 70) scale(1.35)"/><use href="#fir" transform="translate(41 91) scale(1.05)"/><use href="#fir" transform="translate(58 116) scale(.7)"/><use href="#fir" transform="translate(77 126) scale(.6)"/>
+            <use href="#fir" transform="translate(284 84) scale(.95)"/><use href="#fir" transform="translate(265 106) scale(.6)"/>
+          </g>
+          <path d="M0 189l35 5 50 17 64 6 30-6 47 1 60-22v54H0Z" fill="#bd6d44"/>
+          <g fill="#173e39">
+            <path d="M0 201l133 40 153-46v49H0Z"/>
+            <use href="#fir" transform="translate(280 128) scale(1.42)"/><use href="#fir" transform="translate(242 141) scale(1.19)"/><use href="#fir" transform="translate(219 170) scale(.68)"/><use href="#fir" transform="translate(202 185) scale(.55)"/>
+            <use href="#fir" transform="translate(22 135) scale(1.25)"/><use href="#fir" transform="translate(55 174) scale(.66)"/>
+          </g>
+          <path d="M54 29q7 0 10 5 3-6 11-8m4 16q4 0 7 3 1-3 6-5m-60 5q5 0 8 4 1-4 5-5" fill="none" stroke="#324d46" stroke-width="1.8" stroke-linecap="round"/>
+          <rect width="286" height="244" opacity=".2" filter="url(#grain)"/>
+        </g>
+        <text x="158" y="297" text-anchor="middle" font-size="21" font-family="Georgia,serif" font-style="italic" letter-spacing="2" fill="#565348">December, 2026</text>
+        <path fill="#d6bd84" opacity=".75" d="M87-10l138-10-2 5 4 6-4 5 4 4-3 7 3 5L88 23l2-6-5-4 4-6-4-5 4-5Z"/>
+      </g>
+      <g transform="translate(402 311) rotate(-12)" fill="none" stroke="#ad472b" opacity=".83">
+        <circle r="54" stroke-width="2.2"/><circle r="48"/><circle r="33" stroke-dasharray="2 2"/>
+        <path d="M-27 0h54m-118-7q14-7 27 0t27 0m-54 10q14-7 27 0t27 0m-54 10q14-7 27 0t27 0"/>
+        <g fill="#ad472b" stroke="none" text-anchor="middle" font-family="Georgia" font-weight="bold"><text y="-5" font-size="17">2026</text><text y="17" font-size="12" letter-spacing="1">12 · 31</text><text y="-38" font-size="9">★</text><text y="43" font-size="9">★</text></g>
+      </g>
+    </svg>
+  </div>
+  <div class="foot row between light small">
+    <span class="row"><i data-icon="lock"></i>照片和文字只保存在当前浏览器。清除网站数据或更换设备前，请先导出备份。</span>
+    <button id="restore" class="textLink"><i data-icon="folder"></i>打开已导出的素材文件夹</button>
+  </div>
+</section>
+<section id="workspace" hidden>
+  <div class="row between" id="heading">
+    <div class="row"><h2>我的 2026</h2><span id="stats"></span></div>
+    <div class="row">
+      <button class="outline" id="preview"><i data-icon="play"></i>试播</button>
+      <button class="outline" id="add"><i data-icon="plus"></i>添加照片</button>
+    </div>
+  </div>
+  <div id="desk">
+    <figure id="viewer">
+      <img alt="当前照片" id="photo">
+      <span id="count"></span>
+      <button id="zoom" title="放大查看"><i data-icon="expand"></i></button>
+      <button id="prev" title="上一张（←）"><i data-icon="prev"></i></button>
+      <button id="next" title="下一张（→）"><i data-icon="next"></i></button>
+      <figcaption id="caption"></figcaption>
+    </figure>
+    <div id="editor">
+      <div class="row between"><span id="filename"></span><button id="remove" title="从相册移除"><i data-icon="trash"></i></button></div>
+      <div class="fields">
+        <label>拍摄日期<input type="date" id="date" min="0001-01-01" max="9999-12-31"></label>
+        <label>地点<input id="place" placeholder="在哪里？"></label>
+      </div>
+      <label>画面字幕<textarea id="subtitle" rows="2" placeholder="写一句想放进视频里的话…"></textarea></label>
+      <label id="notesLabel"><span>回忆与剪辑备注　<small class="light">仅收录在清单中</small></span><textarea id="note" rows="3" placeholder="那天和谁在一起？还记得什么细节？"></textarea></label>
+      <div class="row between endEdit">
+        <label>停留<input id="duration" type="number" min="0.1" max="600" step="0.1" inputmode="decimal">秒</label>
+        <button class="primary" id="advance" title="Ctrl + Enter">下一张<i data-icon="next"></i></button>
+      </div>
+    </div>
+  </div>
+  <div class="row between" id="sequence">
+    <div class="row"><strong>照片顺序</strong><span class="light small">　拖动缩略图调整顺序</span><button id="back" title="向前移动"><i data-icon="prev"></i>前移</button><button id="forward" title="向后移动">后移<i data-icon="next"></i></button></div>
+    <div class="row"><button id="missing">下一张未记录</button><select aria-label="重新排列照片" id="sort"><option value="">排序方式</option><option value="date">按拍摄日期</option><option value="name">按文件名</option><option value="id">按添加顺序</option></select></div>
+  </div>
+  <div id="strip" aria-label="照片列表"></div>
+</section>
+</main>
+<div hidden id="drop">松开鼠标添加照片</div>
+<div hidden id="toast" role="status"><span id="message"></span><button aria-label="关闭提示" id="dismiss">✕</button></div>
+<input type="file" id="files" accept="image/*" multiple hidden>
+<input type="file" id="folder" webkitdirectory multiple hidden>
+<dialog id="exports">
+  <div class="row between"><h2>导出剪辑素材</h2><button id="close" aria-label="关闭"><i data-icon="close"></i></button></div>
+  <p class="light small" id="summary"></p>
+  <button class="primary choice" id="zip"><i data-icon="download"></i><span>下载素材包 ZIP<small>编号原图、CSV 和 JSON 清单、SRT 字幕</small></span></button>
+  <button class="outline choice" id="toDisk"><i data-icon="folder"></i><span>导出到本机文件夹<small>自动新建子文件夹，适合大量原图</small></span></button>
+  <p class="small light">清单保留原文件名、日期、地点、字幕、备注和时长。解压后可在空相册中重新打开整个文件夹。</p>
+  <div id="single"><button class="outline small" id="csv">清单 CSV</button><button class="outline small" id="json">清单 JSON</button><button class="outline small" id="srt">字幕 SRT</button></div>
+</dialog>
+<div hidden id="screen">
+  <img alt="放大照片" id="movie"><div id="movieText"></div>
+  <button id="closeScreen" aria-label="退出预览"><i data-icon="close"></i></button>
+  <div class="row between" id="player">
+    <span id="position"></span>
+    <div class="row"><button id="rewind" aria-label="上一张"><i data-icon="prev"></i></button><button id="toggle" aria-label="播放或暂停"></button><button id="skip" aria-label="下一张"><i data-icon="next"></i></button></div>
+    <span id="time"></span>
+  </div>
+</div>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const paths = {
+  lock:'M6 10h12a2 2 0 0 1 2 2v8H4v-8a2 2 0 0 1 2-2z M7 10V7a5 5 0 0 1 10 0v3 M12 14v2',
+  photo:'M19 13v7H3V4h10 M3 17l6-6 5 5 2-2 3 3 M8 8h.1 M18 2v8 M14 6h8',
+  plus:'M12 4v16M4 12h16', download:'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',
+  folder:'M3 19V5h7l2 3h9v11z', play:'M6 3l14 9-14 9z',pause:'M8 4v16M16 4v16',
+  prev:'M15 5l-7 7 7 7', next:'M9 5l7 7-7 7', close:'M5 5l14 14M5 19 19 5',
+  expand:'M4 9V4h5 M15 4h5v5 M20 15v5h-5 M9 20H4v-5',
+  trash:'M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7'
+};
+const icon = key => '<svg aria-hidden="true" viewBox="0 0 24 24" class="icon"><path d="'+paths[key]+'"/></svg>';
+document.querySelectorAll('[data-icon]').forEach(el=>el.outerHTML=icon(el.dataset.icon));
+const fields=['date','place','subtitle','note','duration'];
+const databaseName='shiguang-2026-v1';
+let db, album=[], selected=0, busy=false, noticeTimer, currentURL, renderVersion=0;
+let dirty=new Set(), pending=0;
+const current=()=>album[selected];
+const written=item=>!!(item.subtitle.trim()||item.note.trim());
+const pad=(n,w=2)=>String(n).padStart(w,'0');
+function notice(msg,ms=4800){
+  clearTimeout(noticeTimer);
+  $('message').textContent=msg;
+  $('toast').hidden=!msg;
+  if(ms)noticeTimer=setTimeout(()=>{$('toast').hidden=true},ms);
+}
+$('dismiss').onclick=()=>notice('');
+function status(){
+  $('saveText').textContent=dirty.size?'保存失败，请导出':pending?'正在保存…':album.length?'已存本机':'仅保存在本机';
+  $('state').classList.toggle('error',dirty.size>0);
+}
+function freeze(value){
+  busy=value;
+  document.querySelector('main').inert=value;
+  $('tools').inert=value;
+  $('drop').hidden=true;
+}
+window.addEventListener('beforeunload',event=>{
+  if(busy||pending||dirty.size){event.preventDefault();event.returnValue=''}
+});
+
+// 原图和缩略图单独保存，编辑文字时只写入当前记录。
+function openDatabase(){
+  return new Promise((resolve,reject)=>{
+    const request=indexedDB.open(databaseName,1);
+    request.onupgradeneeded=()=>{
+      request.result.createObjectStore('items',{keyPath:'id',autoIncrement:true});
+      request.result.createObjectStore('photos');
+    };
+    request.onsuccess=()=>resolve(request.result);
+    request.onerror=()=>reject(request.error);
+  });
+}
+function read(store,id){
+  return new Promise((resolve,reject)=>{
+    const table=db.transaction(store).objectStore(store);
+    const req=id==null?table.getAll():table.get(id);
+    req.onsuccess=()=>resolve(req.result);
+    req.onerror=()=>reject(req.error);
+  });
+}
+function write(stores,action){
+  return new Promise((resolve,reject)=>{
+    const tx=db.transaction(stores,'readwrite');
+    tx.oncomplete=()=>resolve();
+    tx.onabort=()=>reject(tx.error||new Error('写入失败'));
+    try{action(tx)}catch(e){tx.abort();reject(e)}
+  });
+}
+async function save(items){
+  pending++;status();
+  try{
+    await write(['items'],tx=>{
+      const store=tx.objectStore('items');
+      for(const item of items)store.put(item);
+    });
+    items.forEach(item=>dirty.delete(item.id));
+  }catch(e){
+    items.forEach(item=>dirty.add(item.id));
+    notice('本机保存失败，请先导出清单，检查浏览器可用空间。',0);
+  }finally{pending--;status()}
+}
+async function insert(item,blob){
+  await write(['items','photos'],tx=>{
+    const req=tx.objectStore('items').add(item);
+    req.onsuccess=()=>{
+      item.id=req.result;
+      tx.objectStore('photos').put(blob,item.id);
+    };
+  });
+  album.push(item);
+}
+const photoBlob=item=>read('photos',item.id);
+function remember(){
+  try{localStorage.setItem(databaseName+'-current',current()?.id||'')}catch{}
+}
+function clock(ms,delimiter=','){
+  const seconds=Math.floor(ms/1000);
+  return pad(Math.floor(seconds/3600))+':'+pad(Math.floor(seconds/60)%60)+':'+pad(seconds%60)+delimiter+pad(ms%1000,3);
+}
+const msOf=item=>Math.round(item.duration*1000);
+const total=()=>album.reduce((sum,p)=>sum+msOf(p),0);
+function stats(){
+  const count=album.filter(written).length;
+  $('stats').textContent=album.length+' 张 · 已记录 '+count+' 张 · '+clock(total(),'.').slice(0,-2);
+  $('missing').disabled=album.length===count;
+  $('caption').textContent=current().subtitle;
+  const marker=$('strip').children[selected]?.querySelector('i');
+  if(marker)marker.hidden=!written(current());
+}
+function strip(){
+  const fragment=document.createDocumentFragment();
+  album.forEach((item,index)=>{
+    const btn=document.createElement('button');
+    btn.title=item.name;
+    btn.dataset.index=index;
+    btn.draggable=true;
+    btn.innerHTML='<img loading="lazy" alt=""><span></span><i>✓</i>';
+    btn.querySelector('img').src=item.thumb;
+    btn.querySelector('span').textContent=pad(index+1);
+    btn.querySelector('i').hidden=!written(item);
+    btn.onclick=()=>select(index);
+    fragment.append(btn);
+  });
+  const more=document.createElement('button');
+  more.id='more';more.title='添加照片';more.innerHTML=icon('plus');
+  more.onclick=pick;
+  fragment.append(more);
+  $('strip').replaceChildren(fragment);
+}
+async function select(index){
+  if(busy||!album[index])return;
+  const token=++renderVersion;
+  selected=index;remember();
+  const item=current();
+  $('filename').textContent=$('filename').title=item.name;
+  fields.forEach(key=>$(key).value=item[key]);
+  $('prev').disabled=$('back').disabled=!index;
+  $('next').disabled=$('forward').disabled=index===album.length-1;
+  $('advance').innerHTML=index===album.length-1?'导出素材'+icon('download'):'下一张'+icon('next');
+  $('count').textContent=pad(index+1)+' / '+pad(album.length);
+  const rail=$('strip');
+  rail.querySelector('.active')?.classList.remove('active');
+  const btn=rail.children[index];
+  btn.classList.add('active');
+  const box=btn.getBoundingClientRect(),area=rail.getBoundingClientRect();
+  if(box.left<area.left+2||box.right>area.right-2)rail.scrollLeft+=box.left-area.left-(area.width-box.width)/2;
+  stats();
+  $('photo').src=item.thumb;
+  try{
+    const blob=await photoBlob(item);
+    if(token!==renderVersion)return;
+    if(currentURL)URL.revokeObjectURL(currentURL);
+    currentURL=URL.createObjectURL(blob);
+    $('photo').src=currentURL;
+  }catch{notice('未能读取原图，请检查本机存储。')}
+}
+function showAlbum(index=0){
+  $('landing').hidden=!!album.length;
+  $('workspace').hidden=$('export').hidden=!album.length;
+  status();
+  if(album.length){strip();select(Math.max(0,index))}
+  else{
+    ++renderVersion;
+    $('photo').removeAttribute('src');
+    if(currentURL)URL.revokeObjectURL(currentURL);
+    $('strip').replaceChildren();
+  }
+}
+function seconds(value){
+  return Math.min(600,Math.max(.1,Math.round(Number(value)*10)/10||3));
+}
+for(const key of fields){
+  $(key).oninput=()=>{
+    const item=current();
+    if(!item||busy)return;
+    const value=$(key).value;
+    if(key==='duration'&&!value)return;
+    if(key==='date'&&$(key).validity.badInput)return;
+    item[key]=key==='duration'?seconds(value):value;
+    stats();
+    save([item]);
+  };
+}
+$('duration').onblur=()=>{$('duration').value=current().duration};
+$('prev').onclick=()=>select(selected-1);
+$('next').onclick=()=>select(selected+1);
+$('advance').onclick=()=>{
+  if(selected===album.length-1)return openExport();
+  select(selected+1);
+  $('subtitle').focus({preventScroll:true});
+};
+$('missing').onclick=()=>{
+  for(let i=1;i<=album.length;i++){
+    const index=(selected+i)%album.length;
+    if(!written(album[index])){select(index);$('subtitle').focus();break}
+  }
+};
+function reorder(item){
+  album.forEach((p,i)=>p.rank=i);
+  save(album.slice());
+  strip();select(album.indexOf(item));
+}
+function move(from,to){
+  if(to<0||to>=album.length||from===to)return;
+  const [item]=album.splice(from,1);
+  album.splice(to,0,item);reorder(item);
+}
+$('back').onclick=()=>move(selected,selected-1);
+$('forward').onclick=()=>move(selected,selected+1);
+$('sort').onchange=()=>{
+  const key=$('sort').value,item=current();
+  $('sort').value='';
+  if(!key||!confirm('将重新排列全部照片。未填写日期的照片在按日期排序时排到最后。继续吗？'))return;
+  album.sort((a,b)=>key==='id'?a.id-b.id:(a[key]||'9999-12-31').localeCompare(b[key]||'9999-12-31','zh-CN',{numeric:true}));
+  reorder(item);
+};
+let dragged=null;
+const tile=e=>e.target.closest('[data-index]');
+$('strip').ondragstart=e=>{
+  if(!tile(e))return;
+  dragged=Number(tile(e).dataset.index);
+  e.dataTransfer.setData('text/plain',String(dragged));
+  e.dataTransfer.effectAllowed='move';
+};
+function unmark(){$('strip').querySelector('.target')?.classList.remove('target')}
+$('strip').ondragover=e=>{
+  if(dragged==null)return;
+  e.preventDefault();unmark();tile(e)?.classList.add('target');
+};
+$('strip').ondrop=e=>{
+  if(dragged==null)return;
+  e.preventDefault();unmark();
+  if(tile(e))move(dragged,Number(tile(e).dataset.index));
+  dragged=null;
+};
+$('strip').ondragend=()=>{dragged=null;unmark()};
+$('remove').onclick=async()=>{
+  const item=current();
+  if(!confirm('从相册中移除「'+item.name+'」及对应文字？电脑里的源文件会保留。'))return;
+  freeze(true);
+  try{
+    await write(['items','photos'],tx=>{
+      tx.objectStore('items').delete(item.id);
+      tx.objectStore('photos').delete(item.id);
+    });
+    dirty.delete(item.id);
+    album.splice(selected,1);
+  }catch{notice('移除失败，请检查浏览器存储。')}
+  freeze(false);showAlbum(Math.min(selected,album.length-1));
+};
+
+// 优先读取 JPEG 中的拍摄时间，其次从文件名识别，不使用文件修改时间。
+function parseDate(value){
+  const m=String(value).match(/(?:^|\D)((?:19|20)\d\d)[:._-]?(\d\d)[:._-]?(\d\d)/);
+  if(!m)return '';
+  const date=m.slice(1).join('-');
+  const d=new Date(date+'T00:00:00Z');
+  return Number.isFinite(+d)&&d.toISOString().startsWith(date)?date:'';
+}
+function jpegDate(bytes){
+  const view=new DataView(bytes);
+  try{
+    if(view.getUint16(0)!==0xffd8)return '';
+    let offset=2;
+    while(offset+10<view.byteLength){
+      const marker=view.getUint16(offset),length=view.getUint16(offset+2);
+      if(length<2||marker===0xffda||marker===0xffd9)break;
+      if(marker===0xffe1&&view.getUint32(offset+4)===0x45786966){
+        const base=offset+10,le=view.getUint16(base)===0x4949;
+        const u16=n=>view.getUint16(base+n,le),u32=n=>view.getUint32(base+n,le);
+        if(u16(2)!==42)return '';
+        const find=(start,tag)=>{
+          const count=u16(start);
+          for(let i=0;i<count;i++){
+            const entry=start+2+12*i;
+            if(u16(entry)===tag)return u32(entry+8);
+          }
+        };
+        const exif=find(u32(4),0x8769);
+        if(!exif)return '';
+        const at=find(exif,0x9003)||find(exif,0x9004);
+        return at?parseDate(new TextDecoder().decode(new Uint8Array(bytes,base+at,10))):'';
+      }
+      offset+=length+2;
+    }
+  }catch{}
+  return '';
+}
+async function thumbnail(file){
+  const url=URL.createObjectURL(file);
+  try{
+    const img=new Image();
+    img.src=url;await img.decode();
+    const factor=Math.min(1,240/Math.max(img.width,img.height));
+    const canvas=document.createElement('canvas');
+    canvas.width=Math.max(1,Math.round(img.width*factor));
+    canvas.height=Math.max(1,Math.round(img.height*factor));
+    canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
+    return canvas.toDataURL('image/jpeg',.81);
+  }finally{URL.revokeObjectURL(url)}
+}
+function pick(){$('files').click()}
+$('choose').onclick=$('add').onclick=pick;
+$('restore').onclick=()=>$('folder').click();
+$('files').onchange=e=>{importPhotos([...e.target.files]);e.target.value=''};
+$('folder').onchange=e=>{importPhotos([...e.target.files],true);e.target.value=''};
+function canDrop(e){
+  return e.dataTransfer.types.includes('Files')&&!busy&&db&&!$('exports').open&&$('screen').hidden;
+}
+window.ondragover=e=>{
+  if(!e.dataTransfer.types.includes('Files'))return;
+  e.preventDefault();if(canDrop(e))$('drop').hidden=false;
+};
+window.ondragleave=e=>{if(!e.relatedTarget)$('drop').hidden=true};
+window.ondrop=e=>{
+  e.preventDefault();$('drop').hidden=true;
+  if(canDrop(e))importPhotos([...e.dataTransfer.files]);
+};
+async function restoreList(files){
+  const manifest=files.find(f=>f.name==='2026.json');
+  if(!manifest)throw Error('请打开含有 2026.json 和原图的已解压文件夹。');
+  const data=JSON.parse(await manifest.text());
+  if(data.format!==databaseName||!Array.isArray(data.photos)||!data.photos.length)throw Error('清单内容不完整。');
+  const lookup=new Map(files.map(f=>[f.webkitRelativePath,f]));
+  const root=manifest.webkitRelativePath.slice(0,-manifest.name.length);
+  return data.photos.map(record=>{
+    const file=lookup.get(root+record.file);
+    if(!file||file.size!==record.size)throw Error('缺少原图或大小不符：'+record.file);
+    return {file,record};
+  });
+}
+async function importPhotos(files,restore=false){
+  if(busy||!files.length||!db)return;
+  const start=album.length,seen=new Set(album.map(p=>p.hash));
+  const rejected=[];
+  let duplicate=0,warning='';
+  freeze(true);
+  try{
+    const list=restore?await restoreList(files):files.map(file=>({file}));
+    for(const [i,{file,record}] of list.entries()){
+      notice('正在添加 '+(i+1)+' / '+list.length+'　'+file.name,0);
+      let item;
+      try{
+        if(!file.size||/\.(svg|html?|xml)$/i.test(file.name)||file.type==='image/svg+xml')throw Error();
+        const bytes=await file.arrayBuffer();
+        const digest=await crypto.subtle.digest('SHA-256',bytes);
+        const hash=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');
+        if(record&&record.hash!==hash)throw Error();
+        if(seen.has(hash)){duplicate++;continue}
+        const thumb=await thumbnail(file);
+        item={
+          name:String(record?.originalName??file.name),size:file.size,thumb,hash,
+          rank:album.length?album[album.length-1].rank+1:0,
+          date:record?parseDate(record.date):jpegDate(bytes)||parseDate(file.name),
+          place:String(record?.place??''),subtitle:String(record?.subtitle??''),
+          note:String(record?.note??''),duration:seconds(record?.duration)
+        };
+      }catch{rejected.push(file.name);continue}
+      // 创建独立 Blob，原文件移动后仍能从数据库读取原图。
+      await insert(item,new Blob([file],{type:file.type}));
+      seen.add(item.hash);
+    }
+  }catch(error){
+    warning=error.name==='QuotaExceededError'?'浏览器空间不足，请先导出已添加的照片。':'添加中断：'+error.message;
+  }finally{
+    freeze(false);
+    showAlbum(start<album.length?start:selected);
+    const messages=['已添加 '+(album.length-start)+' 张照片'];
+    if(duplicate)messages.push('跳过 '+duplicate+' 张重复照片');
+    if(rejected.length)messages.push('未能读取或校验 '+rejected.length+' 个文件：'+rejected.slice(0,5).join('、')+'。请检查文件或转换为 JPG / PNG。');
+    if(warning)messages.push(warning);
+    notice(messages.join(' · '),warning||rejected.length?0:3200);
+  }
+}
+
+// 试播使用与字幕清单相同的顺序和时长。
+let playIndex=0,playing=false,playToken=0,playTimer,deadline,remaining,loaded=false;
+function playButton(){$('toggle').innerHTML=icon(playing?'pause':'play')}
+function schedule(){
+  if(!playing||!loaded)return;
+  deadline=performance.now()+remaining;
+  playTimer=setTimeout(()=>{
+    if(playIndex+1<album.length)frame(playIndex+1);
+    else{playing=false;remaining=0;playButton()}
+  },remaining);
+}
+async function frame(index){
+  if(!album[index])return;
+  clearTimeout(playTimer);
+  const token=++playToken;
+  playIndex=index;loaded=false;
+  const item=album[index];
+  remaining=msOf(item);
+  $('rewind').disabled=index===0;
+  $('skip').disabled=index===album.length-1;
+  $('position').textContent=pad(index+1)+' / '+pad(album.length);
+  $('movieText').textContent=item.subtitle;
+  $('time').textContent=item.duration+' 秒';
+  playButton();
+  try{
+    const blob=await photoBlob(item);
+    if(token!==playToken)return;
+    const img=$('movie');
+    if(img.src)URL.revokeObjectURL(img.src);
+    img.src=URL.createObjectURL(blob);
+    await img.decode();
+    if(token===playToken){loaded=true;schedule()}
+  }catch{if(token===playToken){exitScreen();notice('预览读取失败')}}
+}
+function openScreen(auto){
+  playing=auto;$('screen').hidden=false;
+  document.querySelector('main').inert=$('tools').inert=true;
+  $('closeScreen').focus();
+  document.body.style.overflow='hidden';
+  notice('');frame(auto?0:selected);
+}
+function exitScreen(){
+  ++playToken;clearTimeout(playTimer);playing=false;
+  $('screen').hidden=true;
+  document.querySelector('main').inert=$('tools').inert=false;
+  document.body.style.overflow='';
+  URL.revokeObjectURL($('movie').src);$('movie').removeAttribute('src');
+  select(playIndex);
+}
+$('preview').onclick=()=>openScreen(true);
+$('zoom').onclick=()=>openScreen(false);
+$('closeScreen').onclick=exitScreen;
+$('toggle').onclick=()=>{
+  if(playing){
+    clearTimeout(playTimer);playing=false;
+    if(loaded)remaining=Math.max(0,deadline-performance.now());
+  }else{
+    playing=true;
+    if(!remaining)frame(0);else schedule();
+  }
+  playButton();
+};
+$('rewind').onclick=()=>frame(playIndex-1);
+$('skip').onclick=()=>frame(playIndex+1);
+document.addEventListener('keydown',e=>{
+  if(busy||!album.length||$('exports').open||e.isComposing)return;
+  const delta=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0;
+  if(!$('screen').hidden){
+    if(e.key==='Escape')exitScreen();
+    if(e.key===' '){e.preventDefault();$('toggle').click()}
+    if(delta)frame(playIndex+delta);
+  }else if(e.ctrlKey&&e.key==='Enter'){e.preventDefault();$('advance').click()}
+  else if(delta&&!e.target.matches('input,textarea,select')){e.preventDefault();select(selected+delta)}
+});
+
+// 三种清单从同一条时间线生成。空字幕保留画面时长，备注仅写入清单。
+function timeline(){
+  let start=0;
+  return album.map((item,i)=>{
+    const {name,size,hash,date,place,subtitle,note,duration}=item;
+    const end=start+msOf(item);
+    const ext=name.match(/\.(jpe?g|jfif|png|gif|webp|bmp|avif|heic|heif|tiff?|ico)$/i)?.[0]||'.img';
+    const record={
+      order:i+1,file:'photos/'+pad(i+1,4)+ext.toLowerCase(),originalName:name,
+      size,hash,date,place,subtitle,note,duration,startMs:start,endMs:end
+    };
+    start=end;
+    return record;
+  });
+}
+function csvCell(value){
+  let text=String(value);
+  if(typeof value==='string'&&/^\s*[=+@-]/.test(text))text="'"+text;
+  return '"'+text.replaceAll('"','""')+'"';
+}
+function manifestFiles(rows){
+  const csv=[['序号','素材路径','原文件名','拍摄日期','地点','画面字幕','回忆与剪辑备注','停留秒数','开始时间','结束时间'],
+    ...rows.map(p=>[p.order,p.file,p.originalName,p.date,p.place,p.subtitle,p.note,p.duration,clock(p.startMs,'.'),clock(p.endMs,'.')])];
+  const srt=rows.filter(p=>p.subtitle.trim()).map((p,i)=>[
+    i+1,clock(p.startMs)+' --> '+clock(p.endMs),p.subtitle.trim().replace(/\r?\n(?:\s*\n)*/g,'\r\n'),''
+  ].join('\r\n')).join('\r\n');
+  return {
+    '2026.json':new Blob([JSON.stringify({format:databaseName,photos:rows},null,2)],{type:'application/json'}),
+    '2026.csv':new Blob(['\ufeff',csv.map(row=>row.map(csvCell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}),
+    '2026.srt':new Blob([srt],{type:'text/plain;charset=utf-8'})
+  };
+}
+function download(blob,name){
+  const link=document.createElement('a');
+  link.href=URL.createObjectURL(blob);link.download=name;
+  document.body.append(link);link.click();link.remove();
+  setTimeout(()=>URL.revokeObjectURL(link.href),60000);
+}
+function openExport(){
+  notice('');
+  const size=album.reduce((sum,item)=>sum+item.size,0);
+  const captions=album.filter(p=>p.subtitle.trim()).length;
+  const large=size>4000000000||album.length>65000;
+  $('summary').textContent=album.length+' 张照片 · '+(size/1048576).toFixed(1)+' MB · '+captions+' 条字幕 · '+clock(total(),'.')+
+    (captions?'':'。还没有填写画面字幕，SRT 将为空。')+
+    (large?'。超过 ZIP 容量，请在 Chrome 或 Edge 中导出到文件夹。':'');
+  $('zip').disabled=large;
+  $('toDisk').hidden=!window.showDirectoryPicker;
+  $('srt').disabled=!captions;
+  $('exports').showModal();
+}
+$('export').onclick=openExport;
+$('close').onclick=()=>$('exports').close();
+for(const key of ['csv','json','srt']){
+  $(key).onclick=()=>{
+    const file='2026.'+key;
+    download(manifestFiles(timeline())[file],file);
+    $('exports').close();
+  };
+}
+async function* materials(rows){
+  const lists=manifestFiles(rows);
+  for(const [i,p] of rows.entries()){
+    notice('正在导出 '+(i+1)+' / '+rows.length,0);
+    const blob=await photoBlob(album[i]);
+    if(!blob||blob.size!==p.size)throw Error('找不到完整原图：'+p.originalName);
+    yield [p.file,blob];
+  }
+  yield* Object.entries(lists);
+}
+async function exportFolder(parent,rows){
+  const name='Memories-2026-'+new Date().toISOString().replace(/\D/g,'')+'-'+crypto.randomUUID().slice(0,5);
+  const dir=await parent.getDirectoryHandle(name,{create:true});
+  const pics=await dir.getDirectoryHandle('photos',{create:true});
+  for await(const [path,blob] of materials(rows)){
+    const handle=await (path.startsWith('photos/')?pics:dir).getFileHandle(path.split('/').pop(),{create:true});
+    const writable=await handle.createWritable();
+    await blob.stream().pipeTo(writable);
+  }
+  return name;
+}
+// 无压缩 ZIP。逐张计算 CRC，保留原文件的每个字节。
+const crcTable=Uint32Array.from({length:256},(_,c)=>{
+  for(let n=0;n<8;n++)c=c&1?0xedb88320^(c>>>1):c>>>1;
+  return c;
+});
+async function crc32(blob){
+  let crc=0xffffffff;
+  const reader=blob.stream().getReader();
+  while(true){
+    const {done,value}=await reader.read();
+    if(done)break;
+    for(let i=0;i<value.length;i++)crc=(crc>>>8)^crcTable[(crc^value[i])&255];
+  }
+  return (crc^0xffffffff)>>>0;
+}
+async function makeZip(rows){
+  const parts=[],central=[];
+  let offset=0,directorySize=0;
+  const now=new Date();
+  const time=(now.getHours()<<11)|(now.getMinutes()<<5)|(now.getSeconds()>>1);
+  const date=((now.getFullYear()-1980)<<9)|((now.getMonth()+1)<<5)|now.getDate();
+  for await(const [path,blob] of materials(rows)){
+    const name=new TextEncoder().encode(path);
+    const header=new DataView(new ArrayBuffer(30));
+    header.setUint32(0,0x04034b50,true);
+    header.setUint16(4,20,true);
+    header.setUint16(6,0x0800,true);
+    header.setUint16(10,time,true);
+    header.setUint16(12,date,true);
+    header.setUint32(14,await crc32(blob),true);
+    header.setUint32(18,blob.size,true);header.setUint32(22,blob.size,true);
+    header.setUint16(26,name.length,true);
+    parts.push(header,name,blob);
+    const entry=new DataView(new ArrayBuffer(46));
+    entry.setUint32(0,0x02014b50,true);entry.setUint16(4,20,true);
+    new Uint8Array(entry.buffer,6,26).set(new Uint8Array(header.buffer,4));
+    entry.setUint32(42,offset,true);
+    central.push(entry,name);
+    directorySize+=46+name.length;
+    offset+=30+name.length+blob.size;
+    if(offset+directorySize>=0xffffffff)throw Error('素材过大，请使用文件夹导出。');
+  }
+  const end=new DataView(new ArrayBuffer(22));
+  end.setUint32(0,0x06054b50,true);
+  end.setUint16(8,central.length/2,true);end.setUint16(10,central.length/2,true);
+  end.setUint32(12,directorySize,true);end.setUint32(16,offset,true);
+  return new Blob([...parts,...central,end],{type:'application/zip'});
+}
+async function exportAll(toDisk){
+  $('exports').close();freeze(true);
+  try{
+    const rows=timeline();
+    if(toDisk){
+      const parent=await window.showDirectoryPicker({mode:'readwrite'});
+      const name=await exportFolder(parent,rows);
+      notice('导出完成，已新建 '+name,8000);
+    }else{
+      const zip=await makeZip(rows);
+      download(zip,'Memories-2026.zip');notice('素材包已生成，请在浏览器下载列表中查看。');
+    }
+  }catch(e){
+    if(e.name!=='AbortError')notice('导出未完成，请检查存储空间或更换导出方式。'+e.message,0);
+  }finally{freeze(false)}
+}
+$('zip').onclick=()=>exportAll(false);
+$('toDisk').onclick=()=>exportAll(true);
+async function start(){
+  try{
+    db=await openDatabase();
+    album=(await read('items')).sort((a,b)=>a.rank-b.rank);
+    let last;
+    try{last=Number(localStorage.getItem(databaseName+'-current'))}catch{}
+    showAlbum(album.findIndex(item=>item.id===last));
+  }catch{
+    $('saveText').textContent='本机存储不可用';
+    notice('请下载本页，用 Chrome 或 Edge 的普通窗口打开，并允许浏览器保存本机数据。',0);
+  }
+}
+start();
+</script>
+</body>
+</html>

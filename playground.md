@@ -74,5 +74,15 @@ lab_subtitle: interactive experiments
       <p data-i18n="Walk through a pixel-art island of radar echoes, polar ice, books, and campfire stories. Explore with the keyboard, a tap, or the mobile joystick.">Walk through a pixel-art island of radar echoes, polar ice, books, and campfire stories. Explore with the keyboard, a tap, or the mobile joystick.</p>
       <span class="lab-project-cta" data-i18n="Explore the island →">Explore the island →</span>
     </a>
+
+    <a class="lab-project-card" href="{{ '/playground/photo-journal/' | relative_url }}">
+      <div class="lab-project-top">
+        <span class="lab-project-tag" data-i18n="tag.photography">Photography</span>
+        <span class="lab-project-num">07</span>
+      </div>
+      <h2 data-i18n="Photo Journal">Photo Journal</h2>
+      <p data-i18n="photo-journal.description">Arrange photos, add captions and notes, then preview your year in pictures. Export the originals and timed subtitles. Your photos stay in your browser.</p>
+      <span class="lab-project-cta" data-i18n="Organize photos →">Organize photos →</span>
+    </a>
   </div>
 </section>

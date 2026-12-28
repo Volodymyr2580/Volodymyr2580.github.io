@@ -11,6 +11,22 @@
     "en": "Compute inverses and eigendecompositions for square matrices, or pseudoinverses and SVD for rectangular matrices. All calculations run locally in your browser.",
     "zh-CN": "方阵求逆与特征值分解，非方阵求伪逆与奇异值分解（SVD）。所有计算均在浏览器本地完成。"
   },
+  "tag.photography": {
+    "en": "Photography",
+    "zh-CN": "摄影"
+  },
+  "Photo Journal": {
+    "en": "Photo Journal",
+    "zh-CN": "拾光 · 相册整理"
+  },
+  "photo-journal.description": {
+    "en": "Arrange photos, add captions and notes, then preview your year in pictures. Export the originals and timed subtitles. Your photos stay in your browser.",
+    "zh-CN": "给照片排序，写下字幕和回忆，试播年度短片。可导出原图和带时间轴的字幕，照片只保存在当前浏览器。"
+  },
+  "Organize photos →": {
+    "en": "Organize photos →",
+    "zh-CN": "整理相册 →"
+  },
   "Explore the island →": {
     "en": "Explore the island →",
     "zh-CN": "探索小岛 →"
