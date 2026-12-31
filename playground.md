@@ -84,5 +84,15 @@ lab_subtitle: interactive experiments
       <p data-i18n="photo-journal.description">Arrange photos, add captions and notes, then preview your year in pictures. Export the originals and timed subtitles. Your photos stay in your browser.</p>
       <span class="lab-project-cta" data-i18n="Organize photos →">Organize photos →</span>
     </a>
+
+    <a class="lab-project-card" href="{{ '/playground/changshu-campus/' | relative_url }}">
+      <div class="lab-project-top">
+        <span class="lab-project-tag">Blender · 3D</span>
+        <span class="lab-project-num">08</span>
+      </div>
+      <h2 data-i18n="changshu.title">Changshu High School</h2>
+      <p data-i18n="changshu.description">Visit the red-brick courtyard, classroom and running track in seven views. Download the Blender model for an offline tour.</p>
+      <span class="lab-project-cta" data-i18n="changshu.download">Preview and download →</span>
+    </a>
   </div>
 </section>

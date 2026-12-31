@@ -1326,5 +1326,17 @@
   "blog.filter.essays": {
     "en": "Essays & Notes",
     "zh-CN": "随笔与杂记"
+  },
+  "changshu.title": {
+    "en": "Changshu High School",
+    "zh-CN": "江苏省常熟中学 · 校园漫游"
+  },
+  "changshu.description": {
+    "en": "Visit the red-brick courtyard, classroom and running track in seven views. Download the Blender model for an offline tour.",
+    "zh-CN": "从红砖教学楼到教室与操场，预览七个校园视角，下载 Blender 三维模型在电脑上离线漫游。"
+  },
+  "changshu.download": {
+    "en": "Preview and download →",
+    "zh-CN": "预览并下载 →"
   }
 }

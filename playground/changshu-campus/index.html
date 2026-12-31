@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>江苏省常熟中学 · 校园三维漫游 | Volodymyr</title>
+<meta name="description" content="从教室走到操场。查看江苏省常熟中学的七个三维重建视角，下载 Blender 模型，在自己的电脑上离线漫游。">
+<meta property="og:image" content="https://volodymyr2580.github.io/playground/changshu-campus/1075.webp">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#faf9f5;color:#202e2a;font:16px/1.72 system-ui,"PingFang SC","Microsoft YaHei",sans-serif}
+main,header,footer{width:min(1160px,91%);margin:auto}
+header,footer,.row,nav{display:flex;align-items:center;justify-content:space-between;gap:18px}
+header,footer{padding:20px 0;font-size:14px}
+header{border-bottom:1px solid #d8dad0}
+a,button{color:#155747;text-underline-offset:4px;cursor:pointer}
+button{font:inherit;background:none;padding:0;border:0}
+a:hover,button:hover{color:#9a432c}
+:focus-visible{outline:3px solid #c06135;outline-offset:4px}
+header a,footer a{text-decoration:none}
+.intro{display:grid;grid-template-columns:1fr auto;align-items:center;gap:22px;margin:36px 0 26px}
+.kicker,code,.no{font:13px/1.55 ui-monospace,Consolas,monospace;letter-spacing:.08em;color:#8d422c}
+h1,h2{font-family:Georgia,"Songti SC","SimSun",serif;line-height:1.25;margin:10px 0}
+h1{font-size:clamp(33px,4.3vw,60px);letter-spacing:.02em}
+p{margin:6px 0;color:#4e5e57}
+.download{display:flex;align-items:center;justify-content:center;gap:14px;background:#174e41;color:white;text-decoration:none;border-radius:6px;padding:13px 23px;font-weight:600}
+.download:hover{background:#0d372e;color:#fff}
+.download small{font-weight:400;color:#e1efe7}
+aside{text-align:center;font-size:14px}aside .row{justify-content:center;margin-top:10px}
+figure{margin:0;position:relative}
+img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:5px}
+#stage{background:#e4e9db}
+figcaption{position:absolute;left:14px;bottom:14px;background:#142d26ed;color:white;padding:7px 14px;border-radius:4px;font-size:14px;display:flex;align-items:center;gap:13px}
+.no{color:#d5e8ca}
+nav{display:grid;grid-template-columns:repeat(7,1fr);gap:12px;margin:15px 0 40px}
+nav button{font-size:14px;text-align:left;color:#52625b;white-space:nowrap}
+nav img{margin-bottom:6px}
+nav button[aria-pressed=true] img{outline:3px solid #236750;outline-offset:2px}
+nav button[aria-pressed=true]{font-weight:bold;color:#174e41}
+.guide{border-top:1px solid #cdd4c9;padding:28px 0 38px;display:grid;grid-template-columns:1fr 2fr;gap:20px}
+h2{font-size:28px}
+ol{padding-left:22px;margin:0}
+li+li{margin-top:12px}
+details{margin:18px 0 0;color:#52625b;font-size:14px}
+summary{cursor:pointer}
+code{overflow-wrap:anywhere}
+footer{border-top:1px solid #d8dad0;color:#52625b;align-items:start}
+.en,[lang=en] .zh{display:none}
+[lang=en] .en{display:inline}
+[lang=en] h1{font-size:clamp(32px,4vw,51px)}
+@media(max-width:780px){
+.intro,.guide{grid-template-columns:1fr;gap:14px}
+.intro{margin:26px 0 20px}
+nav{grid-template-columns:repeat(4,1fr);gap:12px 8px;margin-bottom:24px}
+nav button{font-size:12px;white-space:normal;align-self:start}
+figcaption{font-size:12px;left:7px;bottom:7px;padding:4px 8px;gap:7px}
+.no{font-size:11px}header,footer{padding:14px 0;font-size:13px}
+footer{flex-direction:column;gap:5px}p,li{font-size:15px}h2{font-size:24px}
+}
+</style>
+</head>
+<body>
+<header><a href="../">← Playground</a><button id="lang" type="button" aria-label="Switch language / 切换语言">English</button></header>
+<main>
+<section class="intro"><div>
+<div class="kicker">CHANGSHU / BLENDER 4.5 LTS &nbsp; · &nbsp; V1.0</div>
+<h1><span class="zh">江苏省常熟中学</span><span class="en">Changshu High School</span></h1>
+<p class="zh">从红砖教学楼到四联绿板。点选下方的七个视角，或下载模型，在自己的电脑上漫游。</p>
+<p class="en">Explore seven views of the campus, or download the 3D reconstruction for an offline tour.</p>
+</div>
+<aside><a class="download" href="https://github.com/Volodymyr2580/Volodymyr2580.github.io/releases/download/changshu-campus-v1.0/Changshu-Campus-v1.0.zip"><span class="zh">↓ 下载模型</span><span class="en">↓ Download model</span><small>ZIP · 75.5 MB</small></a>
+<div class="row"><a href="https://github.com/Volodymyr2580/Volodymyr2580.github.io/blob/main/playground/changshu-campus/readme.md"><span class="zh">中文使用说明</span><span class="en">README (中文)</span></a><a href="https://github.com/Volodymyr2580/Volodymyr2580.github.io/releases/tag/changshu-campus-v1.0"><span class="zh">发布页</span><span class="en">Release</span> ↗</a></div></aside>
+</section>
+<figure><img src="1075.webp" id="stage" width="1360" style="height:auto" alt="教学楼内院"><figcaption aria-live="polite"><span class="no" id="frame">F 1075</span><span id="caption">教学楼内院</span></figcaption></figure>
+<nav aria-label="模型预览 / Model views"></nav>
+<section class="guide"><div><div class="kicker">.BLEND + README.MD</div><h2><span class="zh">在电脑上打开</span><span class="en">View offline</span></h2></div>
+<div><ol>
+<li><span class="zh">安装免费的 <a href="https://www.blender.org/releases/4-5/">Blender 4.5 LTS</a>，解压下载的 ZIP。无需插件或外部贴图。</span><span class="en">Install <a href="https://www.blender.org/releases/4-5/">Blender 4.5 LTS</a> and unzip the download. No add-ons or external textures are required.</span></li>
+<li><span class="zh">用 Blender 打开 </span><span class="en">Open </span><code>Changshu-Campus-View.blend</code><span class="zh">。在底部时间轴输入预览图左下角的帧号，按回车换景。</span><span class="en"> in Blender. Type the frame number shown on the preview into the timeline and press Enter.</span></li>
+<li><span class="zh">按小键盘 0 切换相机与自由视角。按住鼠标中键旋转，Shift 加中键平移，滚轮缩放。</span><span class="en">Press Numpad 0 to switch views. Drag with the middle mouse button to orbit, hold Shift while dragging to pan, and scroll to zoom.</span></li>
+</ol>
+<details><summary><span class="zh">核对下载文件</span><span class="en">Verify the download</span> · SHA-256</summary><p>Changshu-Campus-v1.0.zip</p><code>12544b2d38a425d3da90e7cb639433aa48398c09d5bb25b8e609e08dc787feda</code></details>
+</div></section>
+</main>
+<footer><span class="zh">个人非商业浏览版 · 建筑与道路为近似重建。预览取自模型，已省略照片贴图、配乐和城市远景。</span><span class="en">Personal, non-commercial study. Dimensions are approximate. The model omits photo textures, audio and the distant city.</span><a href="/">Volodymyr ↗</a></footer>
+<script>
+const views=[[1075,'教学楼内院','Courtyard'],[450,'一号楼','Building 1'],[710,'高三（16）班','Classroom'],[810,'地球仪与圆塔','Globe & tower'],[930,'二校门一带','Inner gate'],[1155,'田径场','Running track'],[1640,'校园俯瞰','Aerial view']];
+const nav=document.querySelector('nav'),stage=document.querySelector('#stage'),lang=document.querySelector('#lang');
+let en=new URLSearchParams(location.search).get('lang')==='en',current=0;
+const buttons=views.map(([f],i)=>{
+ const b=document.createElement('button'),image=document.createElement('img');
+ image.alt='';image.src=f+'.webp';b.type='button';b.append(image,document.createElement('span'));b.onclick=()=>show(i);nav.append(b);return b
+});
+function show(i){
+ current=i;const [f,zh,eng]=views[i];document.documentElement.lang=en?'en':'zh-CN';lang.textContent=en?'中文':'English';
+ stage.src=f+'.webp';stage.alt=en?eng:zh;document.querySelector('#frame').textContent='F '+f;
+ document.querySelector('#caption').textContent=stage.alt;
+ buttons.forEach((b,j)=>{b.lastChild.textContent=views[j][en?2:1];b.setAttribute('aria-pressed',String(i===j))})
+}
+lang.onclick=()=>{en=!en;show(current)};show(0);
+</script>
+</body>
+</html>
