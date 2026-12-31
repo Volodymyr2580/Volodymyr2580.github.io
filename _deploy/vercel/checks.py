@@ -33,7 +33,37 @@ def complete_fonts(files):
         files[KATEX + "LICENSE.txt"] = package.extractfile("package/LICENSE").read()
 
 
+def campus_downloads(files):
+    """Keep the international release intact and serve the same archive locally."""
+    folder = "playground/changshu-campus/"
+    if folder + "index.html" not in files:
+        return
+    archive = "Changshu-Campus-v1.0.zip"
+    if hashlib.sha256(files[folder + archive]).hexdigest() != (
+            "12544b2d38a425d3da90e7cb639433aa48398c09d5bb25b8e609e08dc787feda"):
+        raise ValueError("Campus ZIP does not match the published v1.0 checksum.")
+    repo = "https://github.com/Volodymyr2580/Volodymyr2580.github.io/"
+    local = "https://volodymyr.cn/" + folder
+    for page in ("index.html", "guide/index.html", "readme.md"):
+        content = files[folder + page].decode("utf-8")
+        content = content.replace("https://volodymyr2580.github.io/" + folder, local)
+        content = content.replace(repo + "releases/download/changshu-campus-v1.0/" + archive,
+                                  local + archive)
+        content = content.replace(repo + "blob/main/" + folder + "readme.md", local + "guide/")
+        content = content.replace('href="' + repo + 'releases/tag/changshu-campus-v1.0"',
+                                  'download="readme.md" href="readme.md"')
+        content = content.replace(">发布页</span>", ">下载说明</span>").replace(
+            ">Release</span> ↗", ">Save README</span> ↓")
+        content = content.replace("若在 GitHub 发布页下载，选择这个同名附件，跳过自动生成的 Source code。", "")
+        content = content.replace("https://github.com/zhu-xlab/GlobalBuildingAtlas",
+                                  "https://source.coop/tge-labs/globalbuildingatlas-lod1")
+        if repo in content:
+            raise ValueError("Campus link still depends on GitHub in " + page)
+        files[folder + page] = content.encode("utf-8")
+
+
 def adapt(files):
+    campus_downloads(files)
     # Limit fixes to rendered HTML. Keep canonical URLs and GitHub metadata intact.
     for name in list(files):
         if not name.endswith(".html") or name.startswith("playground/christmas/"):

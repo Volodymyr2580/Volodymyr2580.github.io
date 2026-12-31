@@ -21,6 +21,11 @@ CHRISTMAS_TREE = "f3a0ee545043629cd5d989491ac978de94b198ab"
 FOLDERS = {"assets", "blogs", "images", "notes", "playground", "research"}
 VAULT = "playground/christmas/vault/"
 CLIP = re.compile(r"playground/christmas/vault/v_[0-9a-f]{16}\.vbin")
+# Keep the rest of the repository's ZIP archives and unrendered notes private.
+CAMPUS_DOWNLOADS = {
+    "playground/changshu-campus/Changshu-Campus-v1.0.zip",
+    "playground/changshu-campus/readme.md",
+}
 EXTENSIONS = set(".css .js .html .png .jpg .jpeg .gif .webp .svg .woff .woff2 .ttf "
                  ".eot .pdf .mp4 .m4a .txt .json .lbin".split())
 
@@ -50,7 +55,7 @@ def inventory(sha):
             or re.fullmatch(r"l_[0-9a-f]{16}\.lbin", source[len(VAULT):])
         ):
             raise ValueError("Unexpected file in the Christmas vault.")
-        if CLIP.fullmatch(source):
+        if CLIP.fullmatch(source) or source in CAMPUS_DOWNLOADS:
             dest = source
         elif path.suffix == ".md":
             if path.name in ("AGENTS.md", "README.md", "diary.md"):
